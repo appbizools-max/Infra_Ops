@@ -1,4 +1,6 @@
 import { Router } from 'express';
+import bcrypt from 'bcrypt';
+import jwt from 'jsonwebtoken';
 import { pool } from '../../config/db';
 
 const router = Router();
@@ -6,6 +8,42 @@ const router = Router();
 // ==========================================
 // SUPER ADMIN ENDPOINTS
 // ==========================================
+
+// SaaS Admin Login
+router.post('/api/admin/login', async (req, res) => {
+  const { email, password } = req.body;
+  if (!email || !password) {
+    return res.status(400).json({ error: 'Email and password are required' });
+  }
+
+  try {
+    const adminEmail = (process.env.ADMIN_EMAIL || 'admin@easyapps360.com').trim().toLowerCase();
+    const adminHash = process.env.ADMIN_PASSWORD_HASH || '';
+
+    if (email.trim().toLowerCase() !== adminEmail) {
+      return res.status(401).json({ error: 'Invalid admin credentials' });
+    }
+
+    let isMatch = false;
+    if (adminHash) {
+      isMatch = await bcrypt.compare(password, adminHash);
+    } else {
+      isMatch = password === 'admin@easyapps360.com';
+    }
+
+    if (!isMatch) {
+      return res.status(401).json({ error: 'Invalid admin credentials' });
+    }
+
+    const secret = process.env.JWT_SECRET || 'infraops360_super_secret_jwt_key_2026';
+    const token = jwt.sign({ email: adminEmail, role: 'SAAS_ADMIN' }, secret, { expiresIn: '24h' });
+
+    return res.json({ token, email: adminEmail });
+  } catch (err: any) {
+    console.error('[POST /api/admin/login] Error:', err);
+    return res.status(500).json({ error: 'Authentication server error' });
+  }
+});
 
 // Get Platform Stats
 router.get('/api/admin/stats', async (req, res) => {

@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Outlet, Link, useLocation, useNavigate } from 'react-router-dom';
-import { Home, Users, Building2, Box, Wrench, UserCheck, Briefcase, Network, Wallet, User, Settings, Search, Bell, Menu, X, LogOut, ChevronRight, ChevronLeft, MapPin, Shield, UserCog, Layers, DollarSign, ShoppingCart, Clipboard, ClipboardList, TrendingUp, Clock, Plus, FolderPlus, Truck, Gauge, Route, Scale } from 'lucide-react';
+import { Home, Users, Building2, Box, Wrench, UserCheck, Briefcase, Network, Wallet, User, Settings, Search, Bell, Menu, X, LogOut, ChevronRight, ChevronLeft, MapPin, Shield, UserCog, Layers, DollarSign, ShoppingCart, Clipboard, ClipboardList, TrendingUp, Clock, Plus, FolderPlus, Truck, Gauge, Route, Scale, Activity } from 'lucide-react';
 import sideIconImg from '../../assets/Side Icon.png';
 import { useAuth } from '../../context/AuthContext';
 import { signOut } from 'firebase/auth';
@@ -144,7 +144,8 @@ export default function TenantLayout() {
     );
 
   const canSeeProjects = isAdmin || isHR || isProjectManager || userAllowedModules.includes('projects');
-  const canSeeOperations = !isHR && !isAccountant && (isAdmin || isProjectManager || userAllowedModules.includes('stockyard') || (!isDriverOrFms && userAllowedModules.length === 0));
+  const canSeeOperations = !isHR && !isAccountant && (isAdmin || isProjectManager || userAllowedModules.includes('operations') || userAllowedModules.includes('stockyard') || (!isDriverOrFms && userAllowedModules.length === 0));
+  const canSeeStockyard = !isHR && !isAccountant && (isAdmin || isProjectManager || userAllowedModules.includes('stockyard') || (!isDriverOrFms && userAllowedModules.length === 0));
   const canSeeFleet = !isHR && !isAccountant && (isAdmin || isProjectManager || userAllowedModules.includes('fleet') || (!isDriverOrFms && userAllowedModules.length === 0));
 
   const mainNavItems = [
@@ -168,7 +169,15 @@ export default function TenantLayout() {
       { name: 'Team', path: '/tenant/team', icon: Users },
       { name: 'Divisions', path: '/tenant/divisions', icon: Network },
       { name: 'Departments', path: '/tenant/departments', icon: Building2 },
-      { name: 'Roles', path: '/tenant/roles', icon: Shield },
+      {
+        name: 'Roles',
+        icon: Shield,
+        isCollapsible: true,
+        subItems: [
+          { name: 'Roles & Permissions', path: '/tenant/roles', icon: Shield },
+          { name: 'Capture Fields', path: '/tenant/roles/capture-fields', icon: Gauge }
+        ]
+      },
     ] : []),
     ...(isAdmin || isAccountant || userAllowedModules.includes('accounts') ? [
       {
@@ -189,15 +198,23 @@ export default function TenantLayout() {
     ] : []),
     ...(canSeeOperations ? [
       {
-        name: 'Operations & Stockyard',
+        name: 'Operations',
         icon: Route,
         isCollapsible: true,
         subItems: [
-          { name: 'Operations Hub (Live Tracking)', path: '/tenant/operations', icon: Route },
-          { name: 'Design New Operation', path: '/tenant/operations/new', icon: Plus },
-          { name: 'Change Approvals Inbox', path: '/tenant/operations/approvals', icon: Shield },
-          { name: 'Stockyard Management', path: '/tenant/stockyard', icon: Layers },
           { name: 'Operations Corridors & Sketch', path: '/tenant/operations-corridors', icon: Route },
+          { name: 'Operations Hub (Live Tracking)', path: '/tenant/operations', icon: Activity },
+          { name: 'Change Approvals Inbox', path: '/tenant/operations/approvals', icon: Shield },
+        ]
+      }
+    ] : []),
+    ...(canSeeStockyard ? [
+      {
+        name: 'Stockyard',
+        icon: Layers,
+        isCollapsible: true,
+        subItems: [
+          { name: 'Stockyard Management', path: '/tenant/stockyard', icon: Layers },
           { name: 'Dispatch Waybills & Slips', path: '/tenant/dispatch-waybills', icon: Scale },
         ]
       }
@@ -250,10 +267,15 @@ export default function TenantLayout() {
   useEffect(() => {
     if (
       location.pathname.includes('/tenant/operations') ||
+      location.pathname.includes('/tenant/operations-corridors')
+    ) {
+      setOpenMenus(prev => ({ ...prev, 'Operations': true }));
+    }
+    if (
       location.pathname.includes('/tenant/stockyard') ||
       location.pathname.includes('/tenant/dispatch-waybills')
     ) {
-      setOpenMenus(prev => ({ ...prev, 'Operations & Stockyard': true }));
+      setOpenMenus(prev => ({ ...prev, 'Stockyard': true }));
     }
   }, [location.pathname]);
 

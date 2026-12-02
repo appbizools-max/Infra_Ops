@@ -79,8 +79,18 @@ export default function FmsEmployeeScreen({ navigation }: any) {
       {/* App Bar */}
       <View style={styles.appBar}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-          <TouchableOpacity onPress={() => navigation.toggleDrawer()} style={styles.iconBtn}>
-            <Ionicons name="menu" size={24} color="#0F172A" />
+          <TouchableOpacity
+            onPress={() => {
+              if (navigation?.canGoBack && navigation.canGoBack()) {
+                navigation.goBack();
+              } else {
+                navigation.navigate('Dashboard');
+              }
+            }}
+            style={styles.iconBtn}
+            activeOpacity={0.7}
+          >
+            <Ionicons name="chevron-back" size={24} color="#0F172A" />
           </TouchableOpacity>
           <View>
             <Text style={styles.appBarTitle}>My Vehicle & Shifts</Text>
@@ -89,14 +99,14 @@ export default function FmsEmployeeScreen({ navigation }: any) {
         </View>
 
         <TouchableOpacity onPress={onRefresh} style={styles.iconBtn}>
-          <Ionicons name="refresh" size={18} color="#00705a" />
+          <Ionicons name="refresh" size={18} color="#0284C7" />
         </TouchableOpacity>
       </View>
 
       <ScrollView
         style={{ flex: 1 }}
         contentContainerStyle={{ padding: 16, paddingBottom: 40 }}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={['#00705a']} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={['#0284C7']} />}
       >
         {/* Banner with Duty Toggle */}
         <LinearGradient
@@ -158,7 +168,7 @@ export default function FmsEmployeeScreen({ navigation }: any) {
           </View>
           <View style={[styles.infoRow, { borderBottomWidth: 0 }]}>
             <Text style={styles.infoLbl}>Opening Odometer</Text>
-            <Text style={[styles.infoVal, { color: '#00705a', fontWeight: '900' }]}>{assignedVehicle.openingMeter}</Text>
+            <Text style={[styles.infoVal, { color: '#0284C7', fontWeight: '900' }]}>{assignedVehicle.openingMeter}</Text>
           </View>
         </View>
 
@@ -197,7 +207,7 @@ export default function FmsEmployeeScreen({ navigation }: any) {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#FFFFFF',
   },
   appBar: {
     flexDirection: 'row',
@@ -318,7 +328,7 @@ const styles = StyleSheet.create({
     marginBottom: 6,
   },
   input: {
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#FFFFFF',
     borderWidth: 1,
     borderColor: '#E2E8F0',
     borderRadius: 12,
@@ -333,7 +343,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    backgroundColor: '#00705a',
+    backgroundColor: '#0284C7',
     paddingVertical: 12,
     borderRadius: 12,
     marginTop: 12,

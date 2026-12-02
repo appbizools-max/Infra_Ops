@@ -235,7 +235,7 @@ export default function EmployeeDashboardScreen({ navigation }: any) {
 
           {/* Task 3 */}
           <View style={styles.taskItem}>
-            <View style={[styles.taskIconBox, { backgroundColor: '#F8FAFC' }]}>
+            <View style={[styles.taskIconBox, { backgroundColor: '#FFFFFF' }]}>
               <Ionicons name="ellipse-outline" size={20} color="#94A3B8" />
             </View>
             <View style={styles.taskDetails}>
@@ -308,7 +308,6 @@ const styles = StyleSheet.create({
     padding: 4,
   },
   headerTitle: {
-    fontFamily: 'Geist',
     fontSize: 16,
     fontWeight: '800',
     color: '#0F172A',
@@ -325,7 +324,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   avatarMiniText: {
-    fontFamily: 'Geist',
     fontSize: 11,
     fontWeight: '800',
     color: '#FFFFFF',
@@ -355,20 +353,17 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   welcomeGreeting: {
-    fontFamily: 'Geist',
     fontSize: 12,
     color: '#94A3B8',
     fontWeight: '600',
   },
   welcomeName: {
-    fontFamily: 'Geist',
     fontSize: 18,
     fontWeight: '800',
     color: '#FFFFFF',
     marginTop: 2,
   },
   welcomeRole: {
-    fontFamily: 'Geist',
     fontSize: 11,
     color: '#CBD5E1',
     marginTop: 4,
@@ -382,13 +377,11 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(255, 255, 255, 0.08)',
   },
   deptText: {
-    fontFamily: 'Geist',
     fontSize: 11,
     fontWeight: '700',
     color: '#FFFFFF',
   },
   sectionHeader: {
-    fontFamily: 'Geist',
     fontSize: 11,
     fontWeight: '800',
     color: '#64748B',
@@ -403,7 +396,6 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   sectionLink: {
-    fontFamily: 'Geist',
     fontSize: 11,
     fontWeight: '700',
     color: '#475569',
@@ -427,7 +419,6 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   statusLabel: {
-    fontFamily: 'Geist',
     fontSize: 13,
     fontWeight: '700',
     color: '#475569',
@@ -438,7 +429,6 @@ const styles = StyleSheet.create({
     borderRadius: 8,
   },
   statusIndicatorText: {
-    fontFamily: 'Geist',
     fontSize: 11,
     fontWeight: '800',
   },
@@ -475,7 +465,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#FFFFFF',
     borderRadius: 12,
     paddingVertical: 12,
     borderWidth: 1,
@@ -483,7 +473,6 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   actionBtnText: {
-    fontFamily: 'Geist',
     fontSize: 12,
     fontWeight: '700',
     color: '#475569',
@@ -528,13 +517,11 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   taskTitle: {
-    fontFamily: 'Geist',
     fontSize: 13,
     fontWeight: '700',
     color: '#1E293B',
   },
   taskTime: {
-    fontFamily: 'Geist',
     fontSize: 11,
     color: '#64748B',
     marginTop: 2,
@@ -548,7 +535,6 @@ const styles = StyleSheet.create({
     backgroundColor: '#E8F5E9',
   },
   tagCompleteText: {
-    fontFamily: 'Geist',
     fontSize: 10,
     fontWeight: '700',
     color: '#2E7D32',
@@ -557,7 +543,6 @@ const styles = StyleSheet.create({
     backgroundColor: '#EFF6FF',
   },
   tagProgressText: {
-    fontFamily: 'Geist',
     fontSize: 10,
     fontWeight: '700',
     color: '#2563EB',
@@ -566,7 +551,6 @@ const styles = StyleSheet.create({
     backgroundColor: '#F1F5F9',
   },
   tagPendingText: {
-    fontFamily: 'Geist',
     fontSize: 10,
     fontWeight: '700',
     color: '#64748B',
@@ -586,14 +570,12 @@ const styles = StyleSheet.create({
     marginRight: 14,
   },
   infoLabel: {
-    fontFamily: 'Geist',
     fontSize: 10,
     fontWeight: '700',
     color: '#94A3B8',
     textTransform: 'uppercase',
   },
   infoValue: {
-    fontFamily: 'Geist',
     fontSize: 13,
     fontWeight: '600',
     color: '#1E293B',

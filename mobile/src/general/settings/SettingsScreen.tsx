@@ -53,7 +53,7 @@ const styles = StyleSheet.create({
     marginRight: 12,
     marginLeft: -8,
   },
-  title: { fontFamily: 'Geist', fontSize: 24, fontWeight: '800', color: '#ffffff' },
+  title: { fontSize: 24, fontWeight: '800', color: '#ffffff' },
   content: { flex: 1, padding: 20 },
   settingItem: {
     flexDirection: 'row',
@@ -65,5 +65,5 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#262626',
   },
-  settingText: { fontFamily: 'Geist', fontSize: 16, fontWeight: '500', color: '#ffffff' }
+  settingText: { fontSize: 16, fontWeight: '500', color: '#ffffff' }
 });

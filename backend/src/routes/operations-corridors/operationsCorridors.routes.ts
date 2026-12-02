@@ -21,6 +21,10 @@ router.get('/api/tenant/operations-corridors', async (req, res) => {
         c.project_name as "projectName",
         c.project_head as "projectHead",
         c.site_manager as "siteManager",
+        c.origin_supervisor as "originSupervisor",
+        c.origin_supervisor_phone as "originSupervisorPhone",
+        c.destination_supervisor as "destinationSupervisor",
+        c.destination_supervisor_phone as "destinationSupervisorPhone",
         c.topology_type as "topologyType",
         c.description,
         c.origin_summary as "originSummary",
@@ -66,6 +70,11 @@ router.get('/api/tenant/operations-corridors/:id', async (req, res) => {
         project_name as "projectName",
         project_head as "projectHead",
         site_manager as "siteManager",
+        origin_supervisor as "originSupervisor",
+        origin_supervisor_phone as "originSupervisorPhone",
+        destination_supervisor as "destinationSupervisor",
+        destination_supervisor_phone as "destinationSupervisorPhone",
+        stops_data as "stopsData",
         topology_type as "topologyType",
         description,
         origin_summary as "originSummary",
@@ -143,6 +152,8 @@ router.post('/api/tenant/operations-corridors', async (req, res) => {
     const {
       firebaseUid, corridorCode, name, projectId, projectName,
       projectHead, siteManager,
+      originSupervisor, originSupervisorPhone,
+      destinationSupervisor, destinationSupervisorPhone,
       topologyType, description, originSummary, destinationSummary,
       transshipmentHub, totalDistanceKm, estimatedCycleTimeHours,
       legs, assets, stops, stockyardStops
@@ -154,20 +165,37 @@ router.post('/api/tenant/operations-corridors', async (req, res) => {
       if (aRes.rows.length > 0) tenantId = aRes.rows[0].tenant_id;
     }
 
+    // Enforce one corridor per project rule: "once created, cannot create again"
+    if (projectId) {
+      const existingCorridor = await pool.query(
+        'SELECT id, name, corridor_code FROM tenant_operations_corridors WHERE tenant_id = $1 AND project_id = $2 LIMIT 1',
+        [tenantId, projectId]
+      );
+      if (existingCorridor.rows.length > 0) {
+        return res.status(400).json({
+          error: `An operations corridor blueprint ("${existingCorridor.rows[0].corridor_code} - ${existingCorridor.rows[0].name}") already exists for this project. Once created, duplicate corridors cannot be created for the same project. Please manage or edit the existing corridor.`
+        });
+      }
+    }
+
     const stopsDataJson = JSON.stringify(stops || []);
 
     const cInsert = await pool.query(`
       INSERT INTO tenant_operations_corridors (
         tenant_id, corridor_code, name, project_id, project_name,
         project_head, site_manager,
+        origin_supervisor, origin_supervisor_phone,
+        destination_supervisor, destination_supervisor_phone,
         topology_type, description, origin_summary, destination_summary,
         transshipment_hub, total_distance_km, estimated_cycle_time_hours, stops_data
-      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19)
       RETURNING id, corridor_code as "corridorCode", name, project_id as "projectId", project_name as "projectName", project_head as "projectHead", site_manager as "siteManager"
     `, [
       tenantId, corridorCode || `CORR-${Date.now().toString().slice(-4)}`,
       name, projectId, projectName || 'Infrastructure Project',
       projectHead || '', siteManager || '',
+      originSupervisor || '', originSupervisorPhone || '',
+      destinationSupervisor || '', destinationSupervisorPhone || '',
       topologyType || 'RELAY_MULTIMODAL', description || '',
       originSummary || '', destinationSummary || '',
       transshipmentHub || '', totalDistanceKm || 0, estimatedCycleTimeHours || 0,
@@ -328,6 +356,58 @@ router.post('/api/tenant/operations-corridors', async (req, res) => {
       } catch (syncErr: any) {
         console.warn('Could not sync transport modes to project:', syncErr.message);
       }
+    }
+
+    // Auto-create/sync matching active operation in tenant_operations so it appears immediately in Operations Command Center
+    try {
+      const generatedOpCode = `OP-${corridorCode || ('CORR-' + newCorridorId)}`;
+      const opNameVal = name || `Operation ${newCorridorId}`;
+      const originNameVal = (legs && legs[0]?.originName) || originSummary || 'Quarry / Face';
+      const originTypeVal = (legs && legs[0]?.originType) || 'Loading Pit';
+      const transModeVal = (legs && legs[0]?.transportMode === 'Rail') ? 'TRAIN_RAKE' : 'TRUCK';
+      const plannedQtyVal = legs ? legs.reduce((acc: number, l: any) => acc + (parseFloat(l.plannedQuantity) || 0), 0) : 50000;
+
+      const opInsertRes = await pool.query(`
+        INSERT INTO tenant_operations (
+          tenant_id, op_code, name, project_id, project_name,
+          material_name, unit_of_measure, transport_mode, origin_type,
+          origin_name, corridor_id, corridor_name, route_checkpoints,
+          overall_supervisor_name, overall_supervisor_phone,
+          planned_quantity_tons, status
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, 'Running')
+        RETURNING id
+      `, [
+        tenantId, generatedOpCode, opNameVal, projectId, projectName || 'Project',
+        (legs && legs[0]?.plannedMaterial) || 'Aggregates / GSB', 'MT',
+        transModeVal, originTypeVal, originNameVal,
+        newCorridorId, opNameVal, stopsDataJson,
+        originSupervisor || projectHead || 'Supervisor', originSupervisorPhone || '',
+        plannedQtyVal || 50000
+      ]);
+
+      const newOpId = opInsertRes.rows[0].id;
+
+      // Link destination stockyards into tenant_operation_stockyards
+      if (candidateStops.length > 0) {
+        for (const cs of candidateStops) {
+          const yId = parseInt(cs.stockyardId, 10);
+          if (yId && !isNaN(yId)) {
+            await pool.query(`
+              INSERT INTO tenant_operation_stockyards (
+                tenant_id, operation_id, stockyard_id, stockyard_name,
+                supervisor_name, supervisor_phone, planned_allocation_tons, status
+              ) VALUES ($1, $2, $3, $4, $5, $6, $7, 'Active')
+            `, [
+              tenantId, newOpId, yId, cs.name || cs.yardName || `Stockyard ${yId}`,
+              cs.supervisor || destinationSupervisor || 'Yard Supervisor',
+              cs.supervisorPhone || destinationSupervisorPhone || '',
+              parseFloat(cs.plannedQuantity || 25000) || 25000
+            ]);
+          }
+        }
+      }
+    } catch (opErr: any) {
+      console.warn('Auto-create tenant_operations notice:', opErr.message);
     }
 
     res.status(201).json(cInsert.rows[0]);

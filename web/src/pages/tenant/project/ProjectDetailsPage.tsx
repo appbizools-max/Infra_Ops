@@ -7,7 +7,7 @@ import {
   Building2, Search, ArrowUpRight, ArrowDownLeft,
   Copy, Check, HardHat, RefreshCw, User, Route,
   Truck, Train, Ship, Plane, ArrowRight, Scale,
-  Clock, Wrench, Filter, Activity, Warehouse
+  Clock, Wrench, Filter, Activity, Warehouse, Package, UserCheck
 } from 'lucide-react';
 interface WorkOrderDossier {
   id: number;
@@ -210,12 +210,39 @@ export default function ProjectDetailsPage() {
     if (!isSilent) setLoading(true);
     else setRefreshing(true);
     try {
+      let currentProject: Project | null = null;
       const res = await fetch(`${host}/api/tenant/project/${id}`);
       if (res.ok) {
         const data: Project = await res.json();
+        currentProject = data;
         setProject(data);
       } else {
         console.error('Failed to fetch project details');
+      }
+
+      // Also fetch corridors directly from operations-corridors to ensure real-time corridor sync
+      try {
+        const corrRes = await fetch(`${host}/api/tenant/operations-corridors`);
+        if (corrRes.ok) {
+          const allCorrs = await corrRes.json();
+          if (Array.isArray(allCorrs)) {
+            const matchedCorrs = allCorrs.filter((c: any) =>
+              String(c.projectId) === String(id) ||
+              (currentProject && String(c.projectId) === String(currentProject.id)) ||
+              (currentProject && String(c.projectId) === String(currentProject.projectId)) ||
+              (currentProject?.name && (c.projectName || '').toLowerCase() === currentProject.name.toLowerCase()) ||
+              (currentProject?.name && (c.name || '').toLowerCase().includes(currentProject.name.toLowerCase()))
+            );
+            if (matchedCorrs.length > 0) {
+              setProject(prev => prev ? {
+                ...prev,
+                corridors: matchedCorrs
+              } : prev);
+            }
+          }
+        }
+      } catch (cErr) {
+        console.warn('Could not sync operations corridors:', cErr);
       }
 
       // Also fetch associated stockyards
@@ -418,12 +445,12 @@ export default function ProjectDetailsPage() {
       )}
 
       {/* Top Header Card */}
-      <div className="bg-white rounded-3xl border border-slate-200 shadow-sm p-6 sm:p-7 space-y-5">
+      <div className="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-5 sm:p-6 space-y-4">
         {/* Navigation & Action Buttons */}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <button
             onClick={() => navigate('/tenant/project-management')}
-            className="flex items-center gap-1.5 text-xs font-bold text-slate-500 hover:text-slate-900 bg-slate-100 hover:bg-slate-200/80 px-3 py-1.5 rounded-xl transition-colors"
+            className="flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-slate-900 bg-slate-100 hover:bg-slate-200/80 px-3 py-1.5 rounded-lg transition-colors cursor-pointer"
           >
             <ArrowLeft size={14} />
             <span>Back to Projects</span>
@@ -433,7 +460,7 @@ export default function ProjectDetailsPage() {
             <button
               onClick={() => fetchProjectData(true)}
               title="Refresh project data"
-              className="p-2 text-slate-400 hover:text-slate-700 bg-slate-50 hover:bg-slate-100 rounded-xl border border-slate-200 transition-colors"
+              className="p-1.5 text-slate-400 hover:text-slate-700 bg-slate-50 hover:bg-slate-100 rounded-lg border border-slate-200 transition-colors cursor-pointer"
             >
               <RefreshCw size={14} className={refreshing ? 'animate-spin' : ''} />
             </button>
@@ -441,24 +468,23 @@ export default function ProjectDetailsPage() {
         </div>
 
         {/* Project Title & Status */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-t border-slate-100 pt-4">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-t border-slate-100 pt-3">
           <div>
             <div className="flex flex-wrap items-center gap-2.5">
-              <h1 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
+              <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
                 {project.name}
               </h1>
 
               {/* Status Badge */}
-              <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider border ${project.status === 'Active' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' :
-                  project.status === 'Completed' ? 'bg-blue-50 text-blue-700 border-blue-200' :
-                    project.status === 'On Hold' ? 'bg-amber-50 text-amber-700 border-amber-200' :
-                      'bg-slate-50 text-slate-600 border-slate-200'
+              <span className={`px-2.5 py-0.5 rounded-md text-[11px] font-semibold border ${project.status === 'Completed'
+                  ? 'bg-blue-50 text-blue-700 border-blue-200/80'
+                  : 'bg-emerald-50 text-emerald-800 border-emerald-200/80'
                 }`}>
-                {project.status}
+                {project.status === 'Completed' ? 'Completed' : 'Active'}
               </span>
 
               {wo && (
-                <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">
+                <span className="px-2 py-0.5 rounded-md text-[10.5px] font-mono font-bold bg-slate-100 text-slate-700 border border-slate-200/80">
                   WO #{wo.orderNumber}
                 </span>
               )}
@@ -467,198 +493,97 @@ export default function ProjectDetailsPage() {
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-slate-500 font-medium mt-1.5">
               <button
                 onClick={handleCopyProjectId}
-                className="flex items-center gap-1 bg-slate-100 hover:bg-slate-200 px-2 py-0.5 rounded-lg font-mono text-[11px] font-bold text-slate-700 transition-colors"
+                className="flex items-center gap-1 bg-slate-100 hover:bg-slate-200 px-2 py-0.5 rounded font-mono text-[11px] font-bold text-slate-700 transition-colors cursor-pointer"
                 title="Click to copy Project ID"
               >
                 <span>ID: {project.projectId}</span>
                 {copiedId ? <Check size={11} className="text-emerald-600" /> : <Copy size={11} className="text-slate-400" />}
               </button>
 
-              <div className="flex items-center gap-1 text-slate-600">
-                <Building2 size={13} className="text-slate-400" />
-                <span>Client: <strong>{project.customer || 'No Client Assigned'}</strong></span>
+              <div className="flex items-center gap-1.5 text-slate-600">
+                <Building2 size={13} className="text-[#00705a]" />
+                <span>Client: <strong className="text-slate-800">{project.customer || 'Direct Client'}</strong></span>
               </div>
 
-              <div className="flex items-center gap-1 text-slate-600">
-                <MapPin size={13} className="text-rose-500" />
+              <div className="flex items-center gap-1.5 text-slate-600">
+                <MapPin size={13} className="text-slate-400" />
                 <span>{project.location} {project.locationBlock ? `(${project.locationBlock})` : ''}</span>
               </div>
             </div>
           </div>
 
-          {/* 360 Operations Command Tabs Switcher */}
-          <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-2xl border border-slate-200 overflow-x-auto scrollbar-none shrink-0 max-w-full">
+          {/* Operations Command Tabs Switcher */}
+          <div className="inline-flex items-center gap-1 p-1 bg-slate-100 rounded-xl border border-slate-200/70 text-xs font-semibold self-start md:self-auto">
             <button
               onClick={() => setViewMode('overview')}
-              className={`px-3 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition-all whitespace-nowrap ${viewMode === 'overview' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-800'
-                }`}
+              className={`px-3 py-1.5 rounded-lg transition-all whitespace-nowrap cursor-pointer ${
+                viewMode === 'overview' ? 'bg-white text-slate-900 shadow-xs font-bold' : 'text-slate-500 hover:text-slate-800'
+              }`}
             >
-              Overview & P&L
+              Overview & Work Order
             </button>
             <button
               onClick={() => setViewMode('corridor')}
-              className={`px-3 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition-all whitespace-nowrap ${viewMode === 'corridor' ? 'bg-white text-[#00705a] shadow-sm' : 'text-slate-500 hover:text-slate-800'
-                }`}
+              className={`px-3 py-1.5 rounded-lg transition-all whitespace-nowrap cursor-pointer ${
+                viewMode === 'corridor' ? 'bg-white text-[#00705a] shadow-xs font-bold' : 'text-slate-500 hover:text-slate-800'
+              }`}
             >
-              Corridor Sketch ({project.corridors?.length || 0})
-            </button>
-            <button
-              onClick={() => setViewMode('fleet')}
-              className={`px-3 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition-all whitespace-nowrap ${viewMode === 'fleet' ? 'bg-white text-blue-700 shadow-sm' : 'text-slate-500 hover:text-slate-800'
-                }`}
-            >
-              Fleet & Machinery ({(project.assignedVehicles?.length || 0) + (project.assignedEquipment?.length || 0)})
-            </button>
-            <button
-              onClick={() => setViewMode('crew')}
-              className={`px-3 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition-all whitespace-nowrap ${viewMode === 'crew' ? 'bg-white text-purple-700 shadow-sm' : 'text-slate-500 hover:text-slate-800'
-                }`}
-            >
-              Crew Roster ({project.crewRoster?.length || 0})
-            </button>
-            <button
-              onClick={() => setViewMode('fuel')}
-              className={`px-3 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition-all whitespace-nowrap ${viewMode === 'fuel' ? 'bg-white text-amber-800 shadow-sm' : 'text-slate-500 hover:text-slate-800'
-                }`}
-            >
-              Fuel & Trips ({project.fuelLogs?.length || 0})
-            </button>
-            <button
-              onClick={() => setViewMode('waybills')}
-              className={`px-3 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition-all whitespace-nowrap ${viewMode === 'waybills' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-800'
-                }`}
-            >
-              Waybills ({project.dispatchPassports?.length || 0})
+              Corridor ({project.corridors?.length || 0})
             </button>
             <button
               onClick={() => setViewMode('transactions')}
-              className={`px-3 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition-all whitespace-nowrap ${viewMode === 'transactions' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-800'
-                }`}
+              className={`px-3 py-1.5 rounded-lg transition-all whitespace-nowrap cursor-pointer ${
+                viewMode === 'transactions' ? 'bg-white text-slate-900 shadow-xs font-bold' : 'text-slate-500 hover:text-slate-800'
+              }`}
             >
-              Ledger ({project.transactions?.length || 0})
-            </button>
-            <button
-              onClick={() => setViewMode('equipment')}
-              className={`px-3 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition-all whitespace-nowrap ${viewMode === 'equipment' ? 'bg-[#00705a] text-white shadow-sm' : 'text-slate-500 hover:text-slate-800'
-                }`}
-            >
-              Equipment Utilization ({project.equipmentUtilization?.length || 0})
+              Financials & Ledger ({project.transactions?.length || 0})
             </button>
           </div>
         </div>
-      </div>
-
-      {/* Financial P&L Metric Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-
-        {/* Estimated Contract Budget */}
-        <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
-          <div className="flex items-center justify-between text-[10px] font-black uppercase tracking-wider text-slate-400 mb-1.5">
-            <span>Estimated Budget</span>
-            <Wallet size={15} className="text-[#1E3A8A]" />
-          </div>
-          <div className="text-xl font-black text-slate-900">
-            {formatINR(fin.estimatedBudget)}
-          </div>
-          <p className="text-[11px] text-slate-500 font-medium mt-0.5">
-            {wo ? `Approved in WO #${wo.orderNumber}` : 'Base contract estimate'}
-          </p>
-        </div>
-
-        {/* Revenue / Invoiced */}
-        <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
-          <div className="flex items-center justify-between text-[10px] font-black uppercase tracking-wider text-slate-400 mb-1.5">
-            <span>Revenue Invoiced</span>
-            <ArrowUpRight size={15} className="text-emerald-600" />
-          </div>
-          <div className="text-xl font-black text-emerald-600">
-            {formatINR(fin.totalRevenue)}
-          </div>
-          <p className="text-[11px] text-slate-500 font-medium mt-0.5">
-            {fin.totalRevenue > 0 ? 'Billed milestone receipts' : 'Awaiting client invoices'}
-          </p>
-        </div>
-
-        {/* Total Expenses Incurred */}
-        <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
-          <div className="flex items-center justify-between text-[10px] font-black uppercase tracking-wider text-slate-400 mb-1.5">
-            <span>Total Expenses</span>
-            <ArrowDownLeft size={15} className="text-rose-600" />
-          </div>
-          <div className="text-xl font-black text-rose-600">
-            {formatINR(fin.totalExpenses)}
-          </div>
-          <p className="text-[11px] text-slate-500 font-medium mt-0.5">
-            {fin.budgetUtilization}% of budget spent
-          </p>
-        </div>
-
-        {/* Net Profit / Loss (P&L) */}
-        <div className={`rounded-2xl border p-5 shadow-sm ${fin.netProfitLoss >= 0 ? 'bg-emerald-50/70 border-emerald-200' : 'bg-rose-50/70 border-rose-200'
-          }`}>
-          <div className="flex items-center justify-between text-[10px] font-black uppercase tracking-wider mb-1.5">
-            <span className={fin.netProfitLoss >= 0 ? 'text-emerald-800' : 'text-rose-800'}>
-              Net Profit / Loss (P&L)
-            </span>
-            {fin.netProfitLoss >= 0 ? (
-              <TrendingUp size={16} className="text-emerald-600" />
-            ) : (
-              <TrendingDown size={16} className="text-rose-600" />
-            )}
-          </div>
-          <div className={`text-xl font-black ${fin.netProfitLoss >= 0 ? 'text-emerald-700' : 'text-rose-700'}`}>
-            {fin.netProfitLoss >= 0 ? '+' : ''}{formatINR(fin.netProfitLoss)}
-          </div>
-          <p className={`text-[11px] font-bold mt-0.5 ${fin.netProfitLoss >= 0 ? 'text-emerald-600' : 'text-rose-600'}`}>
-            {fin.netProfitLoss >= 0 ? `Profitable (${fin.profitMargin}% margin)` : `Over budget (${fin.profitMargin}%)`}
-          </p>
-        </div>
-
       </div>
 
       {/* VIEW 1: OVERVIEW & DETAILS (Work Order Notes, Scope, People Assigned) */}
       {viewMode === 'overview' && (
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div className="space-y-6">
 
-          {/* Main 2-Col Column */}
-          <div className="lg:col-span-2 space-y-6">
-
-            {/* Origin Work Order Notes & Details Card */}
-            <div className="bg-white rounded-3xl border border-slate-200 shadow-sm p-6 sm:p-7 space-y-5">
-              <div className="flex items-center justify-between border-b border-slate-100 pb-4">
-                <div className="flex items-center gap-2.5">
-                  <div className="w-8 h-8 rounded-xl bg-blue-50 text-[#1E3A8A] flex items-center justify-center font-bold">
-                    <FileText size={16} />
-                  </div>
-                  <div>
-                    <h3 className="text-sm font-black text-slate-900">Work Order Information & Contract Terms</h3>
-                    <p className="text-xs text-slate-400 font-medium">Origin work order notes, scope, and deliverable targets</p>
-                  </div>
+          {/* 1. Origin Work Order Master Contract Dossier */}
+          <div className="bg-white rounded-2xl border border-slate-200/90 shadow-xs overflow-hidden">
+            {/* Header */}
+            <div className="px-6 py-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3 bg-white">
+              <div className="flex items-center gap-3">
+                <div className="w-9 h-9 rounded-xl bg-slate-900 text-white flex items-center justify-center font-bold shadow-2xs">
+                  <FileText size={17} className="text-[#46B351]" />
                 </div>
-
-                {wo && (
-                  <span className="px-2.5 py-1 bg-slate-100 text-slate-800 font-mono text-xs font-black rounded-lg">
-                    {wo.orderNumber}
-                  </span>
-                )}
+                <div>
+                  <h3 className="text-[14px] font-bold text-slate-900 tracking-tight">Work Order & Contract Specifications</h3>
+                  <p className="text-[11px] text-slate-400 font-medium">Core operational scope, corridor transit, and approved commercial terms</p>
+                </div>
               </div>
 
-              {/* Transit Route & Multi-Modal Transport */}
-              {wo && (wo.loadingLocation || wo.unloadingLocation || wo.transportModes) && (
-                <div className="bg-gradient-to-r from-blue-50/70 to-slate-50 p-4 rounded-2xl border border-blue-200/60 space-y-2">
-                  <div className="flex items-center justify-between">
-                    <span className="text-[10px] uppercase font-black tracking-wider text-blue-900 flex items-center gap-1.5">
-                      <MapPin size={13} className="text-blue-600" />
-                      Approved Transit Route & Logistics
+              {wo && (
+                <div className="flex items-center gap-2">
+                  <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Work Order:</span>
+                  <span className="px-2.5 py-1 bg-slate-100 text-slate-800 font-mono text-xs font-bold rounded-lg border border-slate-200/80">
+                    {wo.orderNumber}
+                  </span>
+                </div>
+              )}
+            </div>
+
+            <div className="p-6 space-y-6">
+              {/* Corridor & Route Visual Timeline Banner */}
+              {(wo?.loadingLocation || wo?.unloadingLocation || wo?.transportModes) && (
+                <div className="p-4 rounded-xl bg-slate-50 border border-slate-200/70">
+                  <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                    <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1.5">
+                      <Route size={13} className="text-[#00705a]" />
+                      Transit Corridor & Mode
                     </span>
                     {wo.transportModes && (
-                      <div className="flex items-center gap-1 flex-wrap">
+                      <div className="flex items-center gap-1.5">
                         {wo.transportModes.split(',').map(m => m.trim()).filter(Boolean).map(mode => (
-                          <span key={mode} className="inline-flex items-center gap-1 text-[10px] font-bold bg-white text-slate-700 px-2 py-0.5 rounded-md border border-slate-200 shadow-2xs">
-                            {mode.toLowerCase().includes('rail') ? <Train size={11} className="text-amber-600" /> :
-                              mode.toLowerCase().includes('ship') ? <Ship size={11} className="text-blue-600" /> :
-                                mode.toLowerCase().includes('air') ? <Plane size={11} className="text-indigo-600" /> :
-                                  <Truck size={11} className="text-emerald-600" />}
+                          <span key={mode} className="inline-flex items-center gap-1 text-[11px] font-semibold bg-white text-slate-700 px-2.5 py-0.5 rounded-md border border-slate-200/80 shadow-2xs">
+                            {mode.toLowerCase().includes('rail') ? <Train size={12} className="text-amber-600" /> : <Truck size={12} className="text-emerald-600" />}
                             {mode}
                           </span>
                         ))}
@@ -666,204 +591,183 @@ export default function ProjectDetailsPage() {
                     )}
                   </div>
 
-                  <div className="flex items-center gap-2 pt-1 text-xs">
-                    <div className="flex-1 bg-white p-2.5 rounded-xl border border-blue-100">
-                      <span className="text-[9px] font-bold text-slate-400 block uppercase">Origin (Loading Location)</span>
-                      <span className="font-bold text-slate-800">{wo.loadingLocation || 'Designated Loading Depot'}</span>
+                  <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+                    <div className="flex-1 bg-white p-3 rounded-lg border border-slate-200/80 shadow-2xs">
+                      <span className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider block">Origin (Loading Site)</span>
+                      <span className="font-bold text-slate-900 text-xs mt-0.5 block">{wo.loadingLocation || 'Designated Loading Depot'}</span>
                     </div>
-                    <ArrowRight size={16} className="text-blue-500 shrink-0" />
-                    <div className="flex-1 bg-white p-2.5 rounded-xl border border-blue-100">
-                      <span className="text-[9px] font-bold text-slate-400 block uppercase">Destination (Unloading Location)</span>
-                      <span className="font-bold text-slate-800">{wo.unloadingLocation || project.location || 'Project Delivery Site'}</span>
+
+                    <div className="hidden sm:flex items-center justify-center px-1 text-slate-400">
+                      <ArrowRight size={16} />
+                    </div>
+
+                    <div className="flex-1 bg-white p-3 rounded-lg border border-slate-200/80 shadow-2xs">
+                      <span className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider block">Destination (Unloading Site)</span>
+                      <span className="font-bold text-slate-900 text-xs mt-0.5 block">{wo.unloadingLocation || project.location || 'Project Delivery Site'}</span>
                     </div>
                   </div>
                 </div>
               )}
 
-              {/* Basic Fields & Commercials */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5 text-xs">
-                <div className="p-3.5 bg-slate-50 rounded-2xl border border-slate-100">
-                  <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 block mb-0.5">Client Name / ID</span>
-                  <span className="font-bold text-slate-800">{wo?.clientName || project.customer || '—'}</span>
-                  {wo?.clientCode && (
-                    <span className="block mt-1 font-mono text-[10px] font-bold text-blue-700 bg-blue-100 w-fit px-1.5 py-0.5 rounded">
-                      Code: {wo.clientCode}
-                    </span>
-                  )}
+              {/* 4 Clean Key Data Sections in 2x2 Grid */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {/* 1. Client & Division */}
+                <div className="p-4 rounded-xl border border-slate-200/80 bg-white shadow-2xs space-y-3">
+                  <div className="text-[11px] font-bold text-slate-400 uppercase tracking-wider border-b border-slate-100 pb-2">
+                    Client & Organizational Alignment
+                  </div>
+                  <div className="grid grid-cols-2 gap-3 text-xs">
+                    <div>
+                      <span className="text-[11px] text-slate-400 font-medium block">Client Name</span>
+                      <span className="font-bold text-slate-900 text-[13px] block mt-0.5">
+                        {wo?.clientName || project.customer || 'Direct Client'}
+                      </span>
+                      {wo?.clientCode && (
+                        <span className="inline-block mt-1 text-[10px] font-mono font-semibold text-blue-700 bg-blue-50 px-1.5 py-0.2 rounded border border-blue-200/60">
+                          {wo.clientCode}
+                        </span>
+                      )}
+                    </div>
+                    <div>
+                      <span className="text-[11px] text-slate-400 font-medium block">Division</span>
+                      <span className="font-bold text-slate-900 text-[13px] block mt-0.5">
+                        {wo?.divisionName || project.locationBlock || 'General Division'}
+                      </span>
+                    </div>
+                  </div>
                 </div>
 
-                <div className="p-3.5 bg-slate-50 rounded-2xl border border-slate-100">
-                  <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 block mb-0.5">Operational Division</span>
-                  <span className="font-bold text-slate-800">{wo?.divisionName || project.locationBlock || 'Operations'}</span>
-                  <span className="block text-[10px] text-slate-400 mt-0.5">Supervised Division</span>
+                {/* 2. Commodity & Volume */}
+                <div className="p-4 rounded-xl border border-slate-200/80 bg-white shadow-2xs space-y-3">
+                  <div className="text-[11px] font-bold text-slate-400 uppercase tracking-wider border-b border-slate-100 pb-2">
+                    Commodity & Contract Volume
+                  </div>
+                  <div className="grid grid-cols-2 gap-3 text-xs">
+                    <div>
+                      <span className="text-[11px] text-slate-400 font-medium block">Material / Cargo</span>
+                      <div className="font-bold text-slate-900 text-[13px] flex items-center gap-1.5 mt-0.5">
+                        <Package size={14} className="text-amber-500 shrink-0" />
+                        <span>{project.commodity || 'Aggregates'}</span>
+                      </div>
+                    </div>
+                    <div>
+                      <span className="text-[11px] text-slate-400 font-medium block">Total Contract Quantity</span>
+                      <span className="font-bold text-slate-900 text-[13px] block mt-0.5 tabular-nums">
+                        {project.contractQuantity ? `${Number(project.contractQuantity).toLocaleString('en-IN')} ${project.contractQuantityUnit || 'MT'}` : 'Open Volume'}
+                      </span>
+                    </div>
+                  </div>
                 </div>
 
-                <div className="p-3.5 bg-slate-50 rounded-2xl border border-slate-100">
-                  <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 block mb-0.5">Commodity & Target Quantity</span>
-                  <span className="font-bold text-slate-800">
-                    {project.contractQuantity ? `${project.contractQuantity} ${project.contractQuantityUnit || ''}` : 'Continuous Scope'}
-                  </span>
-                  <span className="block text-[10px] text-slate-500 mt-0.5">Cargo: {project.commodity || 'Standard'}</span>
+                {/* 3. Commercial Rate & Terms */}
+                <div className="p-4 rounded-xl border border-slate-200/80 bg-white shadow-2xs space-y-3">
+                  <div className="text-[11px] font-bold text-slate-400 uppercase tracking-wider border-b border-slate-100 pb-2">
+                    Financial Rates & Settlement Terms
+                  </div>
+                  <div className="grid grid-cols-2 gap-3 text-xs">
+                    <div>
+                      <span className="text-[11px] text-slate-400 font-medium block">Agreed Rate</span>
+                      <span className="font-extrabold text-slate-900 text-[13.5px] block mt-0.5 tabular-nums">
+                        {wo && Number(wo.ratePerUnit) > 0 ? `₹${Number(wo.ratePerUnit).toLocaleString('en-IN')}` : 'Fixed Lumsum'}
+                        {wo && Number(wo.ratePerUnit) > 0 && <span className="text-[11px] text-slate-400 font-medium"> / {wo.rateType || 'MT'}</span>}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-[11px] text-slate-400 font-medium block">Payment Terms</span>
+                      <span className="font-bold text-slate-800 text-xs block mt-0.5">
+                        {wo?.paymentTerms || 'Net 30 Days'}
+                      </span>
+                    </div>
+                  </div>
                 </div>
 
-                <div className="p-3.5 bg-slate-50 rounded-2xl border border-slate-100">
-                  <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 block mb-0.5">Contract Timeline</span>
-                  <span className="font-bold text-slate-800">
-                    {project.contractStartDate || 'TBD'} to {project.contractEndDate || 'TBD'}
-                  </span>
-                  <span className="block text-[10px] text-indigo-600 font-bold mt-0.5">{durationDays} Days Duration</span>
-                </div>
-
-                <div className="p-3.5 bg-slate-50 rounded-2xl border border-slate-100">
-                  <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 block mb-0.5">Commercial Rate & Terms</span>
-                  <span className="font-bold text-slate-800">
-                    {wo && Number(wo.ratePerUnit) > 0 ? `₹${Number(wo.ratePerUnit).toLocaleString()} / ${wo.rateType || 'Ton'}` : 'As per Milestones'}
-                  </span>
-                  <span className="block text-[10px] text-slate-500 mt-0.5">Terms: {wo?.paymentTerms || 'Net 30 Days'}</span>
-                </div>
-
-                <div className="p-3.5 bg-slate-50 rounded-2xl border border-slate-100">
-                  <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 block mb-0.5">Permitted Loss / Variance</span>
-                  <span className={`font-bold ${wo?.isLossApplicable ? 'text-amber-700' : 'text-slate-700'}`}>
-                    {wo?.isLossApplicable ? `${wo.allowedLossPercent || 0}% Allowed Tolerance` : 'Zero Tolerance (No Loss Allowed)'}
-                  </span>
-                  <span className="block text-[10px] text-slate-400 mt-0.5">Operational Shrinkage Policy</span>
+                {/* 4. Schedule & Loss Tolerance */}
+                <div className="p-4 rounded-xl border border-slate-200/80 bg-white shadow-2xs space-y-3">
+                  <div className="text-[11px] font-bold text-slate-400 uppercase tracking-wider border-b border-slate-100 pb-2">
+                    Timeline & Quality Tolerance
+                  </div>
+                  <div className="grid grid-cols-2 gap-3 text-xs">
+                    <div>
+                      <span className="text-[11px] text-slate-400 font-medium block">Contract Duration</span>
+                      <span className="font-bold text-slate-900 text-xs block mt-0.5">
+                        {project.contractStartDate ? new Date(project.contractStartDate).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' }) : 'Start'}
+                        {' → '}
+                        {project.contractEndDate ? new Date(project.contractEndDate).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' }) : 'End'}
+                      </span>
+                      <span className="text-[10px] text-emerald-700 font-semibold block mt-0.5">({durationDays} Days Total)</span>
+                    </div>
+                    <div>
+                      <span className="text-[11px] text-slate-400 font-medium block">Permitted Loss Clause</span>
+                      <span className={`font-bold text-xs block mt-0.5 ${wo?.isLossApplicable ? 'text-amber-700' : 'text-slate-800'}`}>
+                        {wo?.isLossApplicable ? `${wo.allowedLossPercent || 0}% Allowed Shrinkage` : 'Zero Loss Allowed'}
+                      </span>
+                    </div>
+                  </div>
                 </div>
               </div>
 
-              {/* Work Order Description / Scope */}
-              <div>
-                <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 block mb-1.5">Scope of Work</span>
-                <div className="p-4 bg-slate-50 rounded-2xl border border-slate-100 text-xs font-medium text-slate-700 leading-relaxed">
+              {/* Scope of Work */}
+              <div className="p-4 rounded-xl border border-slate-200/80 bg-white shadow-2xs space-y-1.5">
+                <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">Scope of Work & Operational Objective</span>
+                <p className="text-xs text-slate-700 font-normal leading-relaxed">
                   {wo?.description || project.otherData || 'Operational scope includes site mobilization, transport logistics, material inspections, and milestone delivery.'}
-                </div>
+                </p>
               </div>
 
-              {/* Work Order Notes & Directives */}
-              <div>
-                <span className="text-[10px] font-black uppercase tracking-wider text-amber-800 flex items-center gap-1.5 mb-1.5">
-                  <ShieldCheck size={13} className="text-amber-600" />
-                  Work Order Directives & Safety Notes
+              {/* Special Directives */}
+              <div className="p-4 rounded-xl border border-emerald-200/70 bg-emerald-50/30 space-y-1.5">
+                <span className="text-[11px] font-bold text-emerald-800 uppercase tracking-wider flex items-center gap-1.5">
+                  <ShieldCheck size={13} className="text-[#00705a]" />
+                  Directives & Safety Instructions
                 </span>
-                <div className="p-4 bg-amber-50/70 border border-amber-200/80 rounded-2xl text-xs font-semibold text-amber-950 leading-relaxed">
+                <p className="text-xs text-slate-700 font-normal leading-relaxed">
                   {wo?.notes && wo.notes.trim()
                     ? wo.notes
-                    : 'Mandatory PPE (helmets, safety shoes, reflective vests) must be worn at worksite. All cargo receipts and bills must be verified by the assigned Project Head.'}
-                </div>
+                    : 'Mandatory PPE (helmets, safety shoes, reflective vests) must be worn at worksite. All cargo receipts and delivery waybills must be verified by the assigned Project Head.'}
+                </p>
               </div>
             </div>
-
-            {/* Recent Transactions Preview */}
-            <div className="bg-white rounded-3xl border border-slate-200 shadow-sm p-6 sm:p-7 space-y-4">
-              <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-                <div>
-                  <h3 className="text-sm font-black text-slate-900">Recent Project Transactions</h3>
-                  <p className="text-xs text-slate-400 font-medium">Latest income, vendor bills, and petty cash disbursements</p>
-                </div>
-                <button
-                  onClick={() => setViewMode('transactions')}
-                  className="text-xs font-bold text-[#1E3A8A] hover:underline"
-                >
-                  View All ({project.transactions?.length || 0}) →
-                </button>
-              </div>
-
-              {project.transactions && project.transactions.length > 0 ? (
-                <div className="space-y-2.5">
-                  {project.transactions.slice(0, 4).map(tx => {
-                    const isCredit = tx.entryFlow === 'credit';
-                    return (
-                      <div key={tx.id} className="p-3 bg-slate-50 rounded-2xl border border-slate-100 flex items-center justify-between text-xs">
-                        <div className="flex items-center gap-3">
-                          <div className={`w-8 h-8 rounded-xl flex items-center justify-center font-bold ${isCredit ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'
-                            }`}>
-                            {isCredit ? <ArrowUpRight size={15} /> : <ArrowDownLeft size={15} />}
-                          </div>
-                          <div>
-                            <span className="font-bold text-slate-800">{tx.partyName || tx.type}</span>
-                            <span className="text-[10px] text-slate-400 block">{tx.date} · {tx.voucherNo || tx.category}</span>
-                          </div>
-                        </div>
-                        <div className="text-right font-black">
-                          <span className={isCredit ? 'text-emerald-600' : 'text-slate-900'}>
-                            {isCredit ? '+' : '-'}{formatINR(tx.amount)}
-                          </span>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              ) : (
-                <div className="py-6 text-center text-slate-400 text-xs font-semibold">
-                  No transactions recorded for this project yet.
-                </div>
-              )}
-            </div>
-
           </div>
 
-          {/* Right Column: People Assigned to this Project */}
-          <div className="space-y-6">
-
-            {/* Leadership Card */}
-            <div className="bg-white rounded-3xl border border-slate-200 shadow-sm p-6 space-y-4">
-              <div className="flex items-center justify-between">
-                <span className="text-[10px] font-black uppercase tracking-wider text-slate-400">Assigned Project Lead</span>
-                <HardHat size={16} className="text-[#1E3A8A]" />
+          {/* 2. Operations Lead & Team Staff */}
+          <div className="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-5">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3 mb-4">
+              <div>
+                <h3 className="text-xs font-bold text-slate-900">Project Operations Personnel</h3>
+                <p className="text-[11px] text-slate-400 font-medium">Assigned leadership & on-site operational workforce</p>
               </div>
+              <HardHat size={16} className="text-[#00705a]" />
+            </div>
 
-              <div className="p-4 bg-slate-50 rounded-2xl border border-slate-100 flex items-center gap-3.5">
-                <div className="w-12 h-12 rounded-2xl bg-slate-900 text-white font-black text-lg flex items-center justify-center shrink-0">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div className="p-3.5 bg-slate-50/80 rounded-xl border border-slate-200/70 flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-slate-900 text-white font-bold text-sm flex items-center justify-center shrink-0">
                   {head.name ? head.name.charAt(0).toUpperCase() : 'P'}
                 </div>
                 <div>
-                  <h4 className="text-sm font-black text-slate-900">{head.name || 'Unassigned'}</h4>
-                  <p className="text-xs font-bold text-indigo-700">{head.role || 'Project Head'}</p>
-                  <p className="text-[10px] text-slate-400 font-semibold">Division: {head.division}</p>
+                  <h4 className="text-xs font-bold text-slate-900">{head.name || 'Assigned Lead'}</h4>
+                  <p className="text-[11px] text-[#00705a] font-semibold">{head.role || 'Project Head'}</p>
+                  <p className="text-[10px] text-slate-400">Division: {head.division}</p>
                 </div>
               </div>
-            </div>
 
-            {/* People Assigned to this Project Card */}
-            <div className="bg-white rounded-3xl border border-slate-200 shadow-sm p-6 space-y-4">
-              <div>
-                <h3 className="text-xs font-black uppercase tracking-wider text-slate-400">Team Roster</h3>
-                <p className="text-xs font-bold text-slate-800">Assigned People ({project.teamMembers?.length || 0})</p>
-              </div>
-
-              {project.teamMembers && project.teamMembers.length > 0 ? (
-                <div className="space-y-2.5">
-                  {project.teamMembers.map(member => (
-                    <div key={member.id} className="p-3 bg-slate-50 rounded-2xl border border-slate-100 flex items-center justify-between text-xs">
-                      <div className="flex items-center gap-2.5">
-                        <div className="w-8 h-8 rounded-xl bg-slate-200 text-slate-700 font-bold flex items-center justify-center shrink-0 text-xs">
-                          {member.name.charAt(0).toUpperCase()}
-                        </div>
-                        <div>
-                          <span className="font-bold text-slate-800 block">{member.name}</span>
-                          <span className="text-[10px] text-slate-400 font-semibold">{member.role}</span>
-                        </div>
+              <div className="md:col-span-2">
+                {project.teamMembers && project.teamMembers.length > 0 ? (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    {project.teamMembers.map(member => (
+                      <div key={member.id} className="p-2.5 bg-slate-50 rounded-lg border border-slate-200/60 flex items-center justify-between text-xs">
+                        <span className="font-semibold text-slate-800">{member.name}</span>
+                        <span className="text-[10px] text-slate-500">{member.role}</span>
                       </div>
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <div className="py-6 text-center text-slate-400 text-xs font-semibold bg-slate-50/50 rounded-2xl border border-dashed border-slate-200">
-                  <Users size={22} className="mx-auto mb-1 text-slate-300" />
-                  <p>No additional staff assigned.</p>
-                </div>
-              )}
-            </div>
-
-            {/* Worksite Physical Location Card */}
-            <div className="bg-white rounded-3xl border border-slate-200 shadow-sm p-6 space-y-3">
-              <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 block">Worksite Location</span>
-              <div className="flex items-start gap-2 text-xs font-bold text-slate-800">
-                <MapPin size={15} className="text-rose-500 shrink-0 mt-0.5" />
-                <span>{project.location} {project.locationBlock ? `(${project.locationBlock})` : ''}</span>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="h-full flex items-center justify-center p-3 text-center text-slate-400 text-xs font-medium bg-slate-50/50 rounded-xl border border-dashed border-slate-200">
+                    Lead is directly managing this project. No additional sub-crew assigned.
+                  </div>
+                )}
               </div>
             </div>
-
           </div>
 
         </div>
@@ -876,14 +780,14 @@ export default function ProjectDetailsPage() {
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-100 pb-4 mb-6">
               <div>
                 <h3 className="text-base font-black text-slate-900">Multi-Modal Operations Corridor Blueprint</h3>
-                <p className="text-xs text-slate-500 font-medium">Route topology, loading worksites, transshipment sidings & site delivery</p>
+                <p className="text-xs text-slate-500 font-medium">Route topology, loading worksites, intermediate stockyards & destination delivery</p>
               </div>
               <button
                 onClick={() => navigate('/tenant/operations-corridors')}
-                className="flex items-center gap-1.5 text-xs font-bold text-[#00705a] hover:underline"
+                className="flex items-center gap-1.5 px-3.5 py-2 bg-[#00705a] hover:bg-[#005a48] text-white rounded-xl text-xs font-bold transition-all shadow-xs cursor-pointer"
               >
+                <Route size={14} />
                 <span>Open Operations Sketch Studio</span>
-                <ArrowRight size={14} />
               </button>
             </div>
 
@@ -894,67 +798,232 @@ export default function ProjectDetailsPage() {
                 <p className="text-[11px] text-slate-400 mt-1">Design an operations sketch linking worksites, road/rail legs, and stockyards for this project.</p>
                 <button
                   onClick={() => navigate('/tenant/operations-corridors')}
-                  className="mt-4 px-4 py-2 bg-[#00705a] hover:bg-[#005a48] text-white text-xs font-bold rounded-xl shadow-xs"
+                  className="mt-4 px-4 py-2 bg-[#00705a] hover:bg-[#005a48] text-white text-xs font-bold rounded-xl shadow-xs cursor-pointer"
                 >
                   Create Operations Sketch
                 </button>
               </div>
             ) : (
-              project.corridors.map((c: any) => (
-                <div key={c.id} className="space-y-4">
-                  <div className="flex flex-wrap items-center justify-between gap-2 bg-slate-50 p-4 rounded-2xl border border-slate-200/80">
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <span className="font-mono text-xs font-black text-slate-900 bg-white px-2 py-0.5 rounded border border-slate-200">
-                          {c.corridorCode}
-                        </span>
-                        <h4 className="text-sm font-black text-slate-900">{c.name}</h4>
+              project.corridors.map((c: any) => {
+                // Ensure stops array exists (from stops, stopsData, or reconstructed from legs)
+                let cStops = Array.isArray(c.stops) && c.stops.length > 0 ? c.stops : [];
+                if (cStops.length === 0 && c.stopsData) {
+                  try {
+                    cStops = typeof c.stopsData === 'string' ? JSON.parse(c.stopsData) : c.stopsData;
+                  } catch (e) { }
+                }
+                if ((!cStops || cStops.length === 0) && Array.isArray(c.legs) && c.legs.length > 0) {
+                  const l0 = c.legs[0];
+                  cStops = [{
+                    id: 'stop-start',
+                    sequenceLetter: 'A',
+                    name: l0.originName,
+                    locationType: l0.originType || 'PROJECT_SITE',
+                    activity: 'LOADING',
+                    transportModeToNext: l0.transportMode || 'Road',
+                    supervisor: c.originSupervisor,
+                    supervisorPhone: c.originSupervisorPhone
+                  }];
+                  c.legs.forEach((leg: any, idx: number) => {
+                    const letter = String.fromCharCode(66 + idx);
+                    const isLast = idx === c.legs.length - 1;
+                    cStops.push({
+                      id: `stop-${idx + 1}`,
+                      sequenceLetter: letter,
+                      name: leg.destinationName,
+                      locationType: isLast ? 'PROJECT_SITE' : (leg.isStockyard ? 'STOCKYARD' : 'PROJECT_SITE'),
+                      activity: 'UNLOADING',
+                      stockyardId: leg.stockyardId,
+                      stockyardCode: leg.stockyardCode,
+                      transportModeToNext: isLast ? undefined : (c.legs[idx + 1]?.transportMode || 'Road'),
+                      supervisor: isLast ? c.destinationSupervisor : '',
+                      supervisorPhone: isLast ? c.destinationSupervisorPhone : ''
+                    });
+                  });
+                }
+
+                const legsCount = Math.max(0, cStops.length - 1);
+
+                return (
+                  <div key={c.id} className="space-y-4 mb-8 last:mb-0">
+                    {/* Corridor Identity Banner */}
+                    <div className="flex flex-wrap items-center justify-between gap-3 bg-slate-50 p-4 rounded-2xl border border-slate-200/80">
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <span className="font-mono text-xs font-black text-slate-900 bg-white px-2 py-0.5 rounded border border-slate-200">
+                            {c.corridorCode}
+                          </span>
+                          <h4 className="text-sm font-black text-slate-900">{c.name}</h4>
+                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-[#00705a] border border-emerald-200">
+                            Active Corridor
+                          </span>
+                        </div>
+                        <p className="text-xs text-slate-500 mt-1">
+                          {c.description || (cStops.length > 0 ? `${cStops[0]?.name} ➔ ${cStops[cStops.length - 1]?.name}` : 'Multi-Modal Logistics Corridor')}
+                        </p>
                       </div>
-                      <p className="text-xs text-slate-500 mt-1">{c.description}</p>
+
+                      <button
+                        onClick={() => navigate('/tenant/operations-corridors')}
+                        className="flex items-center gap-1.5 px-3 py-1.5 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 rounded-xl text-xs font-bold transition-all shadow-2xs cursor-pointer"
+                      >
+                        <Wrench size={13} className="text-[#00705a]" />
+                        <span>Edit in Sketch Studio</span>
+                      </button>
                     </div>
-                    <div className="text-right text-xs">
-                      <div className="text-[10px] font-bold text-slate-400 uppercase">Distance & TAT</div>
-                      <div className="font-black text-slate-800">{c.totalDistanceKm} KM · ~{c.estimatedCycleTimeHours}h TAT</div>
+
+                    {/* Step 2: Build Your Route (Sequential Flowchart Diagram) */}
+                    <div className="p-4 bg-slate-50/70 rounded-2xl border border-slate-200 space-y-3">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-black uppercase tracking-wider text-slate-800 flex items-center gap-1.5">
+                          <Activity size={14} className="text-[#00705a]" />
+                          <span>Sequential Route Flowchart ({cStops.length} Locations · {legsCount} Travel Legs)</span>
+                        </span>
+                        <span className="text-[11px] text-slate-500 font-medium">
+                          Multi-Modal Logistics Flow
+                        </span>
+                      </div>
+
+                      {/* Single-Line Sequential Flowchart Layout */}
+                      <div className="w-full overflow-x-auto pb-2">
+                        <div className="flex items-center gap-1.5 w-full justify-between min-w-max py-1">
+                          {cStops.map((stop: any, sIdx: number) => {
+                            const isFirst = sIdx === 0;
+                            const isLast = sIdx === cStops.length - 1;
+
+                            return (
+                              <React.Fragment key={stop.id || sIdx}>
+                                {/* Location Node Chip */}
+                                <div className="p-3 bg-white rounded-xl border border-slate-200 shadow-2xs min-w-[150px] max-w-[210px] space-y-1">
+                                  <div className="flex items-center justify-between gap-1">
+                                    <span className="w-5 h-5 rounded-full text-white font-black text-[10px] flex items-center justify-center font-mono bg-slate-900">
+                                      {stop.sequenceLetter || String.fromCharCode(65 + sIdx)}
+                                    </span>
+                                    <span className="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200">
+                                      {isFirst ? 'Origin' : isLast ? 'Destination' : 'Stockyard'}
+                                    </span>
+                                  </div>
+
+                                  <div className="font-bold text-xs text-slate-900 truncate" title={stop.name}>
+                                    {stop.name}
+                                  </div>
+
+                                  <div className="text-[10px] text-slate-400 flex items-center justify-between pt-1 border-t border-slate-100">
+                                    <span>{isFirst ? 'Origin Worksite' : isLast ? 'Destination Worksite' : (stop.locationType === 'STOCKYARD' || stop.stockyardId ? 'Stockyard Hub' : 'Intermediate Stop')}</span>
+                                    {stop.supervisor && (
+                                      <span className="text-[#00705a] font-semibold truncate ml-1 flex items-center gap-0.5" title={stop.supervisor}>
+                                        <UserCheck size={10} />
+                                        <span>{stop.supervisor}</span>
+                                      </span>
+                                    )}
+                                  </div>
+                                </div>
+
+                                {/* Connecting Transit Mode Badge & Arrow Line */}
+                                {!isLast && (
+                                  <div className="flex flex-col items-center justify-center shrink-0 px-1">
+                                    <span className={`flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[9px] font-bold border shadow-2xs ${
+                                      (stop.transportModeToNext || 'Road') === 'Rail'
+                                        ? 'bg-blue-50 text-blue-700 border-blue-300'
+                                        : 'bg-emerald-50 text-[#00705a] border-emerald-300'
+                                    }`}>
+                                      {(stop.transportModeToNext || 'Road') === 'Rail' ? <Train size={11} /> : <Truck size={11} />}
+                                      <span>{(stop.transportModeToNext || 'Road')}</span>
+                                    </span>
+
+                                    <div className="flex items-center my-1">
+                                      <div className={`h-0.5 w-6 ${
+                                        (stop.transportModeToNext || 'Road') === 'Rail'
+                                          ? 'border-t-2 border-dashed border-blue-400'
+                                          : 'bg-emerald-500'
+                                      }`} />
+                                      <ArrowRight size={13} className={
+                                        (stop.transportModeToNext || 'Road') === 'Rail' ? 'text-blue-600' : 'text-emerald-600'
+                                      } />
+                                    </div>
+
+                                    <span className="text-[8px] font-bold text-slate-400">
+                                      Leg {sIdx + 1}
+                                    </span>
+                                  </div>
+                                )}
+                              </React.Fragment>
+                            );
+                          })}
+                        </div>
+                      </div>
                     </div>
-                  </div>
 
-                  {/* Legs Pipeline */}
-                  <div className="overflow-x-auto pb-2">
-                    <div className="min-w-[700px] flex items-center justify-between gap-2 pt-2">
-                      {(c.legs || []).map((leg: any, lIdx: number) => (
-                        <React.Fragment key={leg.id || lIdx}>
-                          <div className="flex flex-col items-center shrink-0 w-40 text-center">
-                            <div className="w-10 h-10 rounded-2xl bg-amber-50 text-amber-700 border border-amber-200 flex items-center justify-center font-bold shadow-xs">
-                              <MapPin size={18} />
-                            </div>
-                            <div className="text-xs font-black text-slate-900 mt-1.5 line-clamp-1">{leg.originName}</div>
-                            <span className="text-[9px] font-bold uppercase text-slate-400">{leg.originType}</span>
-                          </div>
+                    {/* Detailed Stop-by-Stop Configuration Roster */}
+                    <div className="space-y-2 pt-1">
+                      <div className="text-xs font-black uppercase tracking-wider text-slate-800">
+                        Stop-by-Stop Logistics Breakdown
+                      </div>
 
-                          <div className="flex-1 flex flex-col items-center px-2 py-2 bg-slate-50 rounded-2xl border border-slate-200">
-                            <div className="text-[9px] font-black uppercase text-slate-500 flex items-center gap-1">
-                              {leg.transportMode === 'Rail' ? <Train size={11} className="text-blue-600" /> : <Truck size={11} className="text-[#00705a]" />}
-                              <span>{leg.transportMode} · {leg.distanceKm} KM</span>
-                            </div>
-                            <div className="w-full h-1 bg-[#00705a] rounded-full my-1" />
-                            <span className="text-[9px] text-slate-400">{leg.estimatedTatHours}h Turnaround</span>
-                          </div>
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                        {cStops.map((stop: any, sIdx: number) => {
+                          const isFirst = sIdx === 0;
+                          const isLast = sIdx === cStops.length - 1;
+                          const nextStop = cStops[sIdx + 1];
 
-                          {lIdx === c.legs.length - 1 && (
-                            <div className="flex flex-col items-center shrink-0 w-40 text-center">
-                              <div className="w-10 h-10 rounded-2xl bg-indigo-50 text-indigo-700 border border-indigo-200 flex items-center justify-center font-bold shadow-xs">
-                                <Building2 size={18} />
+                          return (
+                            <div key={stop.id || sIdx} className="p-3.5 bg-white rounded-2xl border border-slate-200/90 shadow-2xs space-y-2.5">
+                              <div className="flex items-center justify-between border-b border-slate-100 pb-2">
+                                <div className="flex items-center gap-2">
+                                  <span className="w-5 h-5 rounded-full text-white font-black text-[10px] flex items-center justify-center font-mono bg-slate-900">
+                                    {stop.sequenceLetter || String.fromCharCode(65 + sIdx)}
+                                  </span>
+                                  <span className="text-xs font-bold text-slate-900">
+                                    {isFirst ? 'Starting Location (Origin Worksite)' : isLast ? 'Ending Location (Destination Worksite)' : 'Intermediate Stockyard'}
+                                  </span>
+                                </div>
+                                <span className="text-[9px] font-bold px-2 py-0.5 rounded-full border bg-slate-100 text-slate-700 border-slate-200">
+                                  {isFirst ? 'Loading' : isLast ? 'Unloading' : 'Load & Unload'}
+                                </span>
                               </div>
-                              <div className="text-xs font-black text-slate-900 mt-1.5 line-clamp-1">{leg.destinationName}</div>
-                              <span className="text-[9px] font-bold uppercase text-slate-400">{leg.destinationType}</span>
+
+                              <div className="space-y-1">
+                                <div className="text-xs font-bold text-slate-900">{stop.name}</div>
+                                <div className="text-[11px] text-slate-500">
+                                  {stop.stockyardCode ? `Stockyard Code: ${stop.stockyardCode}` : (stop.locationType || 'PROJECT_SITE').replace('_', ' ')}
+                                </div>
+                              </div>
+
+                              {/* Travel Leg info if not last */}
+                              {!isLast && nextStop && (
+                                <div className="p-2 bg-slate-50 rounded-xl border border-slate-200 text-xs flex items-center justify-between">
+                                  <span className="text-[11px] font-semibold text-slate-600 flex items-center gap-1">
+                                    <ArrowRight size={12} className="text-[#00705a]" />
+                                    <span>Next Leg: Stop {nextStop.sequenceLetter || String.fromCharCode(66 + sIdx)}</span>
+                                  </span>
+                                  <span className={`px-2 py-0.5 rounded text-[10px] font-bold flex items-center gap-1 ${
+                                    (stop.transportModeToNext || 'Road') === 'Rail'
+                                      ? 'bg-blue-100 text-blue-700'
+                                      : 'bg-emerald-100 text-[#00705a]'
+                                  }`}>
+                                    {(stop.transportModeToNext || 'Road') === 'Rail' ? <Train size={11} /> : <Truck size={11} />}
+                                    <span>{(stop.transportModeToNext || 'Road')} Transport</span>
+                                  </span>
+                                </div>
+                              )}
+
+                              {/* Supervisor info */}
+                              {stop.supervisor ? (
+                                <div className="text-[11px] text-slate-600 flex items-center gap-1.5 pt-1">
+                                  <UserCheck size={12} className="text-[#00705a]" />
+                                  <span>Supervisor: <strong className="text-slate-800">{stop.supervisor}</strong> {stop.supervisorPhone ? `(${stop.supervisorPhone})` : ''}</span>
+                                </div>
+                              ) : (
+                                <div className="text-[10px] text-slate-400 italic">No supervisor assigned to this stop</div>
+                              )}
                             </div>
-                          )}
-                        </React.Fragment>
-                      ))}
+                          );
+                        })}
+                      </div>
                     </div>
                   </div>
-                </div>
-              ))
+                );
+              })
             )}
 
             {/* Associated Stockyards & Intermediate Buffers */}
@@ -1296,8 +1365,8 @@ export default function ProjectDetailsPage() {
                         <td className="py-3.5 px-4 text-right font-mono font-black text-slate-900">{wb.netWeight} MT</td>
                         <td className="py-3.5 px-4">
                           <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${wb.status === 'Delivered'
-                              ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                              : 'bg-blue-50 text-blue-700 border border-blue-200'
+                            ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                            : 'bg-blue-50 text-blue-700 border border-blue-200'
                             }`}>
                             {wb.status}
                           </span>
@@ -1504,17 +1573,16 @@ export default function ProjectDetailsPage() {
                   <button
                     key={op}
                     onClick={() => setEqOpFilter(op)}
-                    className={`px-3 py-1 rounded-xl text-xs font-black transition-all ${
-                      eqOpFilter === op
+                    className={`px-3 py-1 rounded-xl text-xs font-black transition-all ${eqOpFilter === op
                         ? op === 'UNLOADING'
                           ? 'bg-emerald-600 text-white shadow-sm'
                           : op === 'LOADING'
-                          ? 'bg-blue-600 text-white shadow-sm'
-                          : op === 'INTERNAL_SHIFT'
-                          ? 'bg-indigo-600 text-white shadow-sm'
-                          : 'bg-slate-900 text-white shadow-sm'
+                            ? 'bg-blue-600 text-white shadow-sm'
+                            : op === 'INTERNAL_SHIFT'
+                              ? 'bg-indigo-600 text-white shadow-sm'
+                              : 'bg-slate-900 text-white shadow-sm'
                         : 'bg-white text-slate-600 hover:bg-slate-200 border border-slate-200'
-                    }`}
+                      }`}
                   >
                     {op === 'ALL' ? 'All Operations' : op === 'INTERNAL_SHIFT' ? 'Internal Shifting' : op === 'UNLOADING' ? 'Unloading' : op === 'LOADING' ? 'Loading' : 'Other Handling'}
                   </button>
@@ -1655,12 +1723,11 @@ export default function ProjectDetailsPage() {
                           </td>
 
                           <td className="py-3.5 px-4">
-                            <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider ${
-                              u.operationType === 'UNLOADING' ? 'bg-emerald-100 text-emerald-800' :
-                              u.operationType === 'LOADING' ? 'bg-blue-100 text-blue-800' :
-                              u.operationType === 'INTERNAL_SHIFT' ? 'bg-indigo-100 text-indigo-800' :
-                              'bg-slate-100 text-slate-800'
-                            }`}>
+                            <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider ${u.operationType === 'UNLOADING' ? 'bg-emerald-100 text-emerald-800' :
+                                u.operationType === 'LOADING' ? 'bg-blue-100 text-blue-800' :
+                                  u.operationType === 'INTERNAL_SHIFT' ? 'bg-indigo-100 text-indigo-800' :
+                                    'bg-slate-100 text-slate-800'
+                              }`}>
                               {u.operationType === 'INTERNAL_SHIFT' ? 'Internal Shift' : u.operationType}
                             </span>
                           </td>

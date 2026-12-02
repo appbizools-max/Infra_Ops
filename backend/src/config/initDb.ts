@@ -1219,6 +1219,10 @@ pool.query(`
     );
 
     ALTER TABLE tenant_operations_corridors ADD COLUMN IF NOT EXISTS stops_data JSONB;
+    ALTER TABLE tenant_operations_corridors ADD COLUMN IF NOT EXISTS origin_supervisor VARCHAR(255);
+    ALTER TABLE tenant_operations_corridors ADD COLUMN IF NOT EXISTS origin_supervisor_phone VARCHAR(50);
+    ALTER TABLE tenant_operations_corridors ADD COLUMN IF NOT EXISTS destination_supervisor VARCHAR(255);
+    ALTER TABLE tenant_operations_corridors ADD COLUMN IF NOT EXISTS destination_supervisor_phone VARCHAR(50);
     ALTER TABLE tenant_corridor_legs ADD COLUMN IF NOT EXISTS is_stockyard BOOLEAN DEFAULT false;
     ALTER TABLE tenant_corridor_legs ADD COLUMN IF NOT EXISTS stockyard_id INTEGER;
     ALTER TABLE tenant_corridor_legs ADD COLUMN IF NOT EXISTS stockyard_code VARCHAR(50);
@@ -1640,6 +1644,102 @@ pool.query(`
   } catch (seedErr: any) {
     console.log('Notice during initial seeding:', seedErr.message);
   }
+
+  // Create Corridor Capture Fields Table (Global SaaS Admin + Company-Scoped Tenant Fields)
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS corridor_capture_fields (
+      id SERIAL PRIMARY KEY,
+      tenant_id VARCHAR(100),
+      scope VARCHAR(20) NOT NULL DEFAULT 'TENANT',
+      section_key VARCHAR(60) NOT NULL,
+      transport_mode VARCHAR(20) NOT NULL DEFAULT 'Both',
+      field_key VARCHAR(100) NOT NULL,
+      field_label VARCHAR(255) NOT NULL,
+      capture_type VARCHAR(30) NOT NULL DEFAULT 'mixed',
+      placeholder VARCHAR(255),
+      allow_symbols BOOLEAN DEFAULT true,
+      is_default_checked BOOLEAN DEFAULT false,
+      is_hidden BOOLEAN DEFAULT false,
+      is_active BOOLEAN DEFAULT true,
+      created_by VARCHAR(150),
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    );
+    ALTER TABLE corridor_capture_fields ADD COLUMN IF NOT EXISTS is_hidden BOOLEAN DEFAULT false;
+    ALTER TABLE corridor_capture_fields ADD COLUMN IF NOT EXISTS operation_type VARCHAR(20) NOT NULL DEFAULT 'Both';
+
+    CREATE TABLE IF NOT EXISTS tenant_capture_field_visibility (
+      id SERIAL PRIMARY KEY,
+      tenant_id VARCHAR(100) NOT NULL,
+      field_id INTEGER NOT NULL REFERENCES corridor_capture_fields(id) ON DELETE CASCADE,
+      is_hidden BOOLEAN NOT NULL DEFAULT false,
+      is_default_checked BOOLEAN,
+      updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+      CONSTRAINT unique_tenant_field_vis UNIQUE (tenant_id, field_id)
+    );
+    ALTER TABLE tenant_capture_field_visibility ADD COLUMN IF NOT EXISTS is_default_checked BOOLEAN;
+
+    CREATE TABLE IF NOT EXISTS corridor_capture_sections (
+      id SERIAL PRIMARY KEY,
+      tenant_id VARCHAR(100),
+      scope VARCHAR(20) NOT NULL DEFAULT 'TENANT',
+      section_key VARCHAR(60) NOT NULL,
+      section_label VARCHAR(120) NOT NULL,
+      transport_mode VARCHAR(20) NOT NULL DEFAULT 'Both',
+      operation_type VARCHAR(20) NOT NULL DEFAULT 'Both',
+      sort_order INTEGER DEFAULT 50,
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    );
+  `);
+
+  // Seed built-in default capture fields if not present (so tenants & SaaS Admin can hide/show them)
+  const builtInDefaults = [
+    // Road - Vehicle & Driver
+    ['vehicle_driver', 'Road', 'captureVehicleNo', 'Vehicle Number', 'mixed', 'e.g. KA-01-AB-1234', true],
+    ['vehicle_driver', 'Road', 'captureVehicleCount', 'No. of Vehicles', 'number', 'e.g. 2', false],
+    ['vehicle_driver', 'Road', 'prohibitTemporaryVehicles', 'Allow Temporary Vehicles', 'boolean', null, false],
+    ['vehicle_driver', 'Road', 'requireHeavyEquipment', 'Required Heavy Equipment (Crane / Hydra)', 'boolean', null, false],
+    ['vehicle_driver', 'Road', 'captureDriverDetails', 'Driver Name & Phone', 'mixed', 'Driver name and mobile', true],
+    ['vehicle_driver', 'Road', 'captureSpeedometer', 'Speedometer / Odometer', 'number', 'e.g. 45210', false],
+    // Road - Weight & Dimensions
+    ['weight_dimensions', 'Road', 'captureWeighbridgeWeights', 'Weighbridge (Gross & Tare)', 'number', 'Weight in MT / Kg', true],
+    ['weight_dimensions', 'Road', 'captureDimensions', 'Dimensions (L × W × H)', 'mixed', 'e.g. 12 x 2.5 x 2.5', false],
+    ['weight_dimensions', 'Road', 'captureEwayBill', 'E-Way Bill No. & Date', 'mixed', '12-digit E-Way Bill No.', true],
+    // Road - Timestamps
+    ['timestamps', 'Road', 'recordGateInTime', 'Gate-In Time', 'date', null, true],
+    ['timestamps', 'Road', 'recordGateOutTime', 'Gate-Out Time', 'date', null, true],
+    ['timestamps', 'Road', 'recordTurnaroundTime', 'Turnaround Time (TAT)', 'number', 'Duration in mins/hrs', false],
+    // Rail - Rakes & Wagons
+    ['rakes_wagons', 'Rail', 'captureRakeDetails', 'Rake Numbers & Count', 'mixed', 'Rake ID / Number', true],
+    ['rakes_wagons', 'Rail', 'captureWagonNumbers', 'Wagon Numbers & Count', 'mixed', 'Wagon IDs', false],
+    ['rakes_wagons', 'Rail', 'captureRailReceipt', 'Railway Receipt (RR) No.', 'mixed', 'RR Number & Date', true],
+    // Rail - Siding Weighbridge
+    ['siding_weighbridge', 'Rail', 'captureWeighbridgeWeights', 'Rail Weighbridge Weight', 'number', 'Weight in MT', true],
+    ['siding_weighbridge', 'Rail', 'captureEwayBill', 'Waybill / RR Document', 'mixed', 'Document ref', false],
+    // Rail - Siding Timestamps
+    ['siding_timestamps', 'Rail', 'recordGateInTime', 'Placement Time', 'date', null, true],
+    ['siding_timestamps', 'Rail', 'recordGateOutTime', 'Release Time', 'date', null, true],
+    ['siding_timestamps', 'Rail', 'recordTurnaroundTime', 'Siding TAT / Demurrage Time', 'number', 'Duration in hrs', false],
+    // Common - Labour / Helpers
+    ['labour_helpers', 'Both', 'captureLabourCount', 'Labour Count', 'number', 'e.g. 8', false],
+    ['labour_helpers', 'Both', 'captureHelpersCount', 'Helpers Count', 'number', 'e.g. 4', false],
+    ['labour_helpers', 'Both', 'captureHelperGangDetails', 'Labour & Helper Info', 'mixed', 'Supervisor / Gang details', false]
+  ] as const;
+
+  for (const [sec, mode, key, label, cType, ph, defChk] of builtInDefaults) {
+    const exists = await pool.query(
+      `SELECT id FROM corridor_capture_fields WHERE scope = 'GLOBAL' AND section_key = $1 AND field_key = $2`,
+      [sec, key]
+    );
+    if (exists.rows.length === 0) {
+      await pool.query(
+        `INSERT INTO corridor_capture_fields
+         (tenant_id, scope, section_key, transport_mode, field_key, field_label, capture_type, placeholder, allow_symbols, is_default_checked, is_hidden, created_by)
+         VALUES (NULL, 'GLOBAL', $1, $2, $3, $4, $5, $6, $7, $8, false, 'SYSTEM_DEFAULT')`,
+        [sec, mode, key, label, cType, ph, cType === 'mixed', defChk]
+      );
+    }
+  }
+  console.log('✅ Corridor Capture Fields table & built-in defaults synced');
 
   console.log(`
 ====================================================================

@@ -3,7 +3,8 @@ import { Link, useNavigate } from 'react-router-dom';
 import {
   Route, Plus, Search, Filter, RefreshCw, Truck, Train, Layers,
   MapPin, User, CheckCircle2, Clock, AlertCircle, ChevronRight,
-  TrendingUp, FileText, ArrowRight, Eye, ShieldCheck, Scale, Wrench, X
+  TrendingUp, FileText, ArrowRight, Eye, ShieldCheck, Scale, Wrench, X,
+  Compass, UserCheck, ArrowLeft
 } from 'lucide-react';
 import { apiFetch } from '../../../lib/api';
 
@@ -32,6 +33,7 @@ export default function OperationsHubPage() {
   const [changeReqModalOp, setChangeReqModalOp] = useState<any | null>(null);
   const [modalLoading, setModalLoading] = useState(false);
   const [actionSuccessMsg, setActionSuccessMsg] = useState<string | null>(null);
+  const [selectedOverviewOpId, setSelectedOverviewOpId] = useState<number | null>(null);
 
   // Dispatch Form State
   const [dispatchForm, setDispatchForm] = useState({
@@ -96,6 +98,9 @@ export default function OperationsHubPage() {
       if (res.ok) {
         const data = await res.json();
         setOperations(data);
+        if (data.length > 0 && !selectedOverviewOpId) {
+          setSelectedOverviewOpId(data[0].id);
+        }
       }
     } catch (err: any) {
       console.error('Error fetching operations:', err);
@@ -385,41 +390,58 @@ export default function OperationsHubPage() {
     );
   });
 
+  const overviewOp = operations.find(o => o.id === selectedOverviewOpId) || operations[0] || null;
+
   return (
-    <div className="p-6 max-w-7xl mx-auto space-y-6">
-      {/* Top Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div className="space-y-6 pb-20 animate-in fade-in duration-200 w-full">
+      {/* Top Header Card - Styled like Add Team Member */}
+      <div className="bg-white rounded-2xl p-6 shadow-sm border border-slate-200 text-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900 tracking-tight flex items-center gap-2">
-            <Route className="w-7 h-7 text-[#00705a]" />
+          <div className="flex items-center gap-2 mb-1.5">
+            <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-emerald-100 text-[#00705a] border border-emerald-200">
+              Operations Hub
+            </span>
+            <span className="text-xs font-mono font-bold text-slate-700 bg-slate-100 px-2 py-0.5 rounded-md border border-slate-200">
+              {activeOpsCount} Active Corridors
+            </span>
+          </div>
+          <h1 className="text-2xl font-black text-slate-900 tracking-tight flex items-center gap-2">
             Operations Command Center
           </h1>
-          <p className="text-sm text-slate-500">
-            Monitor running corridor dispatches, track in-transit consignments, and execute live receiving
+          <p className="text-sm text-slate-500 mt-0.5">
+            Monitor running corridor dispatches, track in-transit consignments, and execute live receiving.
           </p>
         </div>
 
-        <div className="flex items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2.5">
           <Link
-            to="/tenant/operations/approvals"
-            className="px-4 py-2 border border-slate-200 text-slate-700 hover:bg-slate-50 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-colors shadow-sm"
+            to="/tenant/operations-corridors"
+            className="px-3.5 py-2.5 bg-slate-100 text-slate-700 hover:bg-slate-200 hover:text-slate-900 rounded-xl transition-all flex items-center gap-1.5 font-black text-xs uppercase tracking-wider border border-slate-200 shadow-2xs"
           >
-            <ShieldCheck className="w-4 h-4 text-amber-600" />
-            Approvals Inbox
+            <Route size={16} className="text-[#00705a]" />
+            <span>Corridors Studio</span>
           </Link>
 
           <Link
-            to="/tenant/operations/new"
-            className="px-4 py-2 bg-[#00705a] hover:bg-[#005a48] text-white rounded-lg text-xs font-bold flex items-center gap-1.5 transition-colors shadow-sm"
+            to="/tenant/operations/approvals"
+            className="px-3.5 py-2.5 bg-slate-100 text-slate-700 hover:bg-slate-200 hover:text-slate-900 rounded-xl transition-all flex items-center gap-1.5 font-black text-xs uppercase tracking-wider border border-slate-200 shadow-2xs"
           >
-            <Plus className="w-4 h-4" />
-            Design New Operation
+            <ShieldCheck size={16} className="text-amber-600" />
+            <span>Approvals Inbox</span>
+          </Link>
+
+          <Link
+            to="/tenant/operations-corridors?action=new"
+            className="px-4 py-2.5 bg-[#00705a] hover:bg-[#005a48] text-white rounded-xl transition-all flex items-center gap-2 font-black text-xs uppercase tracking-wider shadow-sm hover:shadow"
+          >
+            <Plus size={16} />
+            <span>Design Corridor</span>
           </Link>
         </div>
       </div>
 
       {actionSuccessMsg && (
-        <div className="p-4 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-xl flex items-center gap-2 text-sm font-semibold">
+        <div className="p-4 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-2xl flex items-center gap-2 text-sm font-semibold shadow-xs">
           <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
           {actionSuccessMsg}
         </div>
@@ -427,7 +449,7 @@ export default function OperationsHubPage() {
 
       {/* Panoramic Metric Summary Cards */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-sm">
+        <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm">
           <div className="flex items-center justify-between text-slate-400 mb-2">
             <span className="text-xs font-bold text-slate-500 uppercase">Running Operations</span>
             <Route className="w-4 h-4 text-[#00705a]" />
@@ -439,7 +461,7 @@ export default function OperationsHubPage() {
           </div>
         </div>
 
-        <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-sm">
+        <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm">
           <div className="flex items-center justify-between text-slate-400 mb-2">
             <span className="text-xs font-bold text-slate-500 uppercase">Vehicles In-Transit</span>
             <Truck className="w-4 h-4 text-blue-600" />
@@ -448,7 +470,7 @@ export default function OperationsHubPage() {
           <div className="text-[11px] text-blue-600 font-semibold mt-1">Dispatched & moving right now</div>
         </div>
 
-        <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-sm">
+        <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm">
           <div className="flex items-center justify-between text-slate-400 mb-2">
             <span className="text-xs font-bold text-slate-500 uppercase">Total Dispatched</span>
             <TrendingUp className="w-4 h-4 text-amber-600" />
@@ -457,7 +479,7 @@ export default function OperationsHubPage() {
           <div className="text-[11px] text-slate-500 mt-1">Loaded across all operations</div>
         </div>
 
-        <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-sm">
+        <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm">
           <div className="flex items-center justify-between text-slate-400 mb-2">
             <span className="text-xs font-bold text-slate-500 uppercase">Total Received</span>
             <Layers className="w-4 h-4 text-emerald-600" />
@@ -467,8 +489,243 @@ export default function OperationsHubPage() {
         </div>
       </div>
 
+      {/* ─────────────────────────────────────────────────────────────────── */}
+      {/* TOTAL CORRIDOR ROUTE MAP & PANORAMIC CONSIGNMENT FLOW OVERVIEW     */}
+      {/* ─────────────────────────────────────────────────────────────────── */}
+      {overviewOp ? (
+        <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 space-y-5">
+          {/* Header of Map Card */}
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-2xl bg-emerald-50 text-[#00705a] border border-emerald-200 flex items-center justify-center font-bold shadow-xs shrink-0">
+                <Compass size={22} />
+              </div>
+              <div>
+                <div className="flex items-center gap-2">
+                  <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-emerald-100 text-[#00705a] border border-emerald-200">
+                    Live Corridor Map Overview
+                  </span>
+                  <span className="text-xs font-mono font-bold text-slate-700 bg-slate-100 px-2 py-0.5 rounded-md border border-slate-200">
+                    {overviewOp.opCode}
+                  </span>
+                  <span className="text-xs text-slate-500 font-semibold hidden md:inline">
+                    · {overviewOp.projectName}
+                  </span>
+                </div>
+                <h2 className="text-lg font-black text-slate-900 tracking-tight mt-0.5">
+                  {overviewOp.name}
+                </h2>
+              </div>
+            </div>
+
+            {/* Operation Switcher (if multiple) & Quick Track */}
+            <div className="flex items-center gap-2.5">
+              {operations.length > 1 && (
+                <select
+                  value={overviewOp.id}
+                  onChange={e => setSelectedOverviewOpId(Number(e.target.value))}
+                  className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-800 outline-none cursor-pointer"
+                >
+                  {operations.map(o => (
+                    <option key={o.id} value={o.id}>
+                      {o.opCode}: {o.name}
+                    </option>
+                  ))}
+                </select>
+              )}
+              <button
+                type="button"
+                onClick={() => handleOpenTracking(overviewOp.id)}
+                className="px-3.5 py-2 bg-slate-900 hover:bg-black text-white rounded-xl text-xs font-bold transition-all shadow-xs flex items-center gap-1.5 cursor-pointer"
+              >
+                <Eye size={14} className="text-emerald-400" />
+                <span>Panoramic Tracker</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Panoramic Visual Map Canvas */}
+          <div
+            className="rounded-2xl p-6 bg-[#0a1822] text-white border border-slate-800 shadow-inner relative overflow-hidden select-none"
+            style={{
+              backgroundImage: 'linear-gradient(rgba(255, 255, 255, 0.04) 1px, transparent 1px), linear-gradient(90deg, rgba(255, 255, 255, 0.04) 1px, transparent 1px)',
+              backgroundSize: '24px 24px'
+            }}
+          >
+            {/* Top Bar inside canvas */}
+            <div className="flex flex-wrap items-center justify-between text-[11px] font-mono font-bold text-slate-400 pb-4 mb-4 border-b border-slate-800/80 gap-2">
+              <div className="flex items-center gap-2">
+                <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse" />
+                <span className="text-emerald-300 uppercase tracking-widest">TOTAL CORRIDOR PIPELINE & FLEET FLOW</span>
+                <span className="text-slate-500">|</span>
+                <span className="text-slate-300">{overviewOp.materialName || 'Aggregates / GSB'}</span>
+              </div>
+              <div className="flex items-center gap-3">
+                <span className="text-blue-400 flex items-center gap-1">
+                  <Truck size={14} />
+                  <strong>{overviewOp.activeVehiclesCount || 0}</strong> in-transit
+                </span>
+                <span className="text-slate-400">
+                  Total Distance: <strong>{overviewOp.totalDistanceKm || 280} KM</strong>
+                </span>
+              </div>
+            </div>
+
+            {/* Stepper Pipeline Flow */}
+            <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 gap-4 items-stretch relative">
+              {/* Node 1: Origin Station A */}
+              <div className="bg-[#122332] border border-emerald-500/40 rounded-xl p-4 flex flex-col justify-between shadow-md relative">
+                <div className="flex items-center justify-between mb-2">
+                  <span className="px-2 py-0.5 rounded text-[10px] font-black uppercase tracking-wider bg-amber-500 text-white">
+                    Station A · Start Point
+                  </span>
+                  <span className="text-[10px] text-emerald-400 font-mono font-bold">Origin Pit</span>
+                </div>
+                <div>
+                  <h4 className="font-bold text-sm text-white">{overviewOp.originName || 'Loading Face'}</h4>
+                  <div className="text-[11px] text-slate-400 mt-1">
+                    {overviewOp.originType || 'Loading Pit / Face'}
+                  </div>
+                </div>
+                <div className="pt-3 mt-3 border-t border-slate-800/80 text-[11px] space-y-1">
+                  <div className="flex items-center gap-1.5 text-amber-300 font-semibold">
+                    <UserCheck size={13} className="shrink-0" />
+                    <span>In-Charge: {overviewOp.originSupervisor || 'Supervisor Assigned'}</span>
+                  </div>
+                  {overviewOp.originSupervisorPhone && (
+                    <div className="text-[10px] text-slate-400 pl-4">{overviewOp.originSupervisorPhone}</div>
+                  )}
+                  <div className="text-[10px] text-slate-400 pt-1">
+                    Dispatched: <strong className="text-white">{parseFloat(overviewOp.dispatchedQuantityTons || 0).toLocaleString()} MT</strong>
+                  </div>
+                </div>
+              </div>
+
+              {/* Transit Connector: Mode & In-Transit Fleet */}
+              <div className="bg-[#0e1d2a] border border-blue-500/30 rounded-xl p-4 flex flex-col justify-between shadow-md relative">
+                <div className="flex items-center justify-between mb-2">
+                  <span className="px-2 py-0.5 rounded text-[10px] font-black uppercase tracking-wider bg-blue-600 text-white">
+                    Active Transit Leg
+                  </span>
+                  <span className="text-[10px] text-blue-300 font-mono font-bold">
+                    {overviewOp.transportMode === 'TRAIN_RAKE' ? 'Rail Relay' : 'Road Haulage'}
+                  </span>
+                </div>
+                <div className="space-y-1.5">
+                  <div className="flex items-center gap-2">
+                    {overviewOp.transportMode === 'TRAIN_RAKE' ? (
+                      <Train size={18} className="text-blue-400 animate-pulse" />
+                    ) : (
+                      <Truck size={18} className="text-blue-400 animate-pulse" />
+                    )}
+                    <span className="font-bold text-sm text-white">
+                      {overviewOp.corridorName || 'Direct Corridor Leg'}
+                    </span>
+                  </div>
+                  <div className="text-[11px] text-blue-300 font-medium">
+                    {overviewOp.activeVehiclesCount || 0} Consignments Moving Right Now
+                  </div>
+                </div>
+                <div className="pt-3 mt-3 border-t border-slate-800/80 text-[11px] flex items-center justify-between text-slate-400">
+                  <span>Cycle: ~{overviewOp.estimatedCycleTimeHours || 4}h</span>
+                  <span className="text-emerald-400 font-bold">GPS & Waybill Active</span>
+                </div>
+              </div>
+
+              {/* Intermediate Stops if any, or Stockyard intermediate */}
+              {overviewOp.stockyardsCount > 1 || (overviewOp.stopsData && overviewOp.stopsData.length > 0) ? (
+                <div className="bg-[#122332] border border-purple-500/30 rounded-xl p-4 flex flex-col justify-between shadow-md relative">
+                  <div className="flex items-center justify-between mb-2">
+                    <span className="px-2 py-0.5 rounded text-[10px] font-black uppercase tracking-wider bg-purple-600 text-white">
+                      Midway Hub / Yard
+                    </span>
+                    <span className="text-[10px] text-purple-300 font-mono font-bold">Stockyard Siding</span>
+                  </div>
+                  <div>
+                    <h4 className="font-bold text-sm text-white">
+                      {overviewOp.stopsData?.[0]?.name || `${overviewOp.stockyardsCount} Intermediate Yards`}
+                    </h4>
+                    <div className="text-[11px] text-slate-400 mt-1">
+                      Stockyard Buffer & Weighbridge
+                    </div>
+                  </div>
+                  <div className="pt-3 mt-3 border-t border-slate-800/80 text-[11px] space-y-1">
+                    <div className="flex items-center gap-1.5 text-purple-300 font-semibold">
+                      <UserCheck size={13} className="shrink-0" />
+                      <span>Supervisor: {overviewOp.stopsData?.[0]?.supervisor || 'Stop Supervisor'}</span>
+                    </div>
+                    <div className="text-[10px] text-slate-400">
+                      Material buffer & transshipment
+                    </div>
+                  </div>
+                </div>
+              ) : null}
+
+              {/* Node 2: Destination Station B */}
+              <div className="bg-[#122332] border border-indigo-500/40 rounded-xl p-4 flex flex-col justify-between shadow-md relative">
+                <div className="flex items-center justify-between mb-2">
+                  <span className="px-2 py-0.5 rounded text-[10px] font-black uppercase tracking-wider bg-indigo-600 text-white">
+                    Station B · Received Point
+                  </span>
+                  <span className="text-[10px] text-indigo-300 font-mono font-bold">Final Stockyard</span>
+                </div>
+                <div>
+                  <h4 className="font-bold text-sm text-white">{overviewOp.destinationName || 'Destination Stockyard'}</h4>
+                  <div className="text-[11px] text-slate-400 mt-1">
+                    Delivery Stockyard & Unload Points
+                  </div>
+                </div>
+                <div className="pt-3 mt-3 border-t border-slate-800/80 text-[11px] space-y-1">
+                  <div className="flex items-center gap-1.5 text-indigo-300 font-semibold">
+                    <UserCheck size={13} className="shrink-0" />
+                    <span>In-Charge: {overviewOp.destinationSupervisor || 'Receiving In-Charge'}</span>
+                  </div>
+                  {overviewOp.destinationSupervisorPhone && (
+                    <div className="text-[10px] text-slate-400 pl-4">{overviewOp.destinationSupervisorPhone}</div>
+                  )}
+                  <div className="text-[10px] text-emerald-400 font-bold pt-1">
+                    Received: {parseFloat(overviewOp.receivedQuantityTons || 0).toLocaleString()} MT
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Bottom Actions on Map */}
+            <div className="mt-5 pt-4 border-t border-slate-800 flex flex-wrap items-center justify-between gap-3 text-xs">
+              <div className="flex items-center gap-2">
+                <span className="text-slate-400 font-medium">Quick Operation Desks:</span>
+                <button
+                  type="button"
+                  onClick={() => handleOpenDispatch(overviewOp)}
+                  className="px-3.5 py-1.5 bg-[#00705a] hover:bg-[#005a48] text-white font-bold rounded-lg transition-all flex items-center gap-1.5 cursor-pointer shadow-xs"
+                >
+                  <Truck size={13} />
+                  <span>+ Dispatch Consignment</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleOpenReceive(overviewOp)}
+                  className="px-3.5 py-1.5 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-lg transition-all flex items-center gap-1.5 cursor-pointer shadow-xs"
+                >
+                  <Scale size={13} />
+                  <span>Receive & Weighbridge Unload</span>
+                </button>
+              </div>
+
+              <div className="text-[11px] text-slate-400">
+                Overall Progress:{' '}
+                <strong className="text-white font-mono">
+                  {Math.min(100, Math.round(((parseFloat(overviewOp.receivedQuantityTons) || 0) / (parseFloat(overviewOp.plannedQuantityTons) || 1)) * 100))}%
+                </strong>{' '}
+                ({parseFloat(overviewOp.receivedQuantityTons || 0).toLocaleString()} / {parseFloat(overviewOp.plannedQuantityTons || 0).toLocaleString()} MT)
+              </div>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
       {/* Tabs & Controls */}
-      <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-4 space-y-4">
+      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 space-y-5">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-100 pb-3">
           {/* Navigation Tabs */}
           <div className="flex items-center gap-2">

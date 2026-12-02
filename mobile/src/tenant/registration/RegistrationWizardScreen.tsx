@@ -411,14 +411,14 @@ export default function RegistrationWizardScreen({ navigation }: any) {
                   <View style={styles.inputGroup}>
                     <Text style={styles.label}>COMPANY LOGO (OPTIONAL)</Text>
                     <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 8 }}>
-                      <View style={{ width: 60, height: 60, borderRadius: 12, backgroundColor: '#F8FAFC', borderWidth: 1, borderColor: '#E2E8F0', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
+                      <View style={{ width: 60, height: 60, borderRadius: 12, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#E2E8F0', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
                         {companyLogo ? (
                           <Image source={{ uri: companyLogo }} style={{ width: '100%', height: '100%' }} />
                         ) : (
                           <MaterialCommunityIcons name="office-building" size={24} color="#CBD5E1" />
                         )}
                       </View>
-                      <TouchableOpacity onPress={pickImage} style={{ marginLeft: 16, paddingHorizontal: 16, paddingVertical: 10, borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 12, backgroundColor: '#F8FAFC' }}>
+                      <TouchableOpacity onPress={pickImage} style={{ marginLeft: 16, paddingHorizontal: 16, paddingVertical: 10, borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 12, backgroundColor: '#FFFFFF' }}>
                         <Text style={{ fontSize: 12, fontWeight: 'bold', color: '#64748B' }}>Upload Logo</Text>
                       </TouchableOpacity>
                     </View>
@@ -898,7 +898,7 @@ const StepIndicator = ({ currentStep, stepNumber, label }: any) => {
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#FFFFFF',
   },
   header: {
     height: 60,
@@ -924,7 +924,7 @@ const styles = StyleSheet.create({
   progressContainer: {
     paddingHorizontal: 40,
     paddingVertical: 20,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#FFFFFF',
     borderBottomWidth: 1,
     borderBottomColor: '#F1F5F9',
   },
@@ -1295,7 +1295,7 @@ const styles = StyleSheet.create({
   detailsPriceHighlightRow: {
     flexDirection: 'row',
     alignItems: 'baseline',
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#FFFFFF',
     paddingHorizontal: 16,
     paddingVertical: 12,
     borderRadius: 12,
@@ -1488,7 +1488,7 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   reviewBox: {
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#FFFFFF',
     borderWidth: 1,
     borderColor: '#E2E8F0',
     borderRadius: 12,
@@ -1576,7 +1576,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingBottom: Platform.OS === 'ios' ? 24 : 16,
     paddingTop: 12,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#FFFFFF',
   },
   secureText: {
     fontSize: 11,
@@ -1658,7 +1658,7 @@ const styles = StyleSheet.create({
     color: '#334155',
   },
   inlineDropdown: {
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#FFFFFF',
     borderBottomLeftRadius: 8,
     borderBottomRightRadius: 8,
     borderWidth: 1,

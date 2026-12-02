@@ -26,6 +26,7 @@ import fleetOperationsRouter from './routes/fleet/fleetOperations.routes';
 import temporaryVehiclesRouter from './routes/fleet/temporaryVehicles.routes';
 import stockyardRouter from './routes/stockyard/stockyard.routes';
 import operationsCorridorsRouter from './routes/operations-corridors/operationsCorridors.routes';
+import captureFieldsRouter from './routes/operations-corridors/captureFields.routes';
 import dispatchWaybillsRouter from './routes/dispatch-waybills/dispatchWaybills.routes';
 import operationsRouter from './routes/operations/operations.routes';
 import divisionsRouter from './routes/divisions/divisions.routes';
@@ -118,6 +119,7 @@ app.use(stockyardRouter);
 
 // Corridor Infrastructure & Waybills
 app.use(operationsCorridorsRouter);
+app.use(captureFieldsRouter);
 app.use(dispatchWaybillsRouter);
 app.use(operationsRouter);
 

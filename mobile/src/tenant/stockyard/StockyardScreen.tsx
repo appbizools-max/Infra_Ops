@@ -390,93 +390,113 @@ export default function StockyardScreen({ navigation }: any) {
     <View style={[styles.container, { paddingTop: insets.top }]}>
       <StatusBar style="dark" />
 
-      {/* Top App Bar */}
-      <View style={styles.appBar}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-          {viewMode !== 'list' ? (
-            <TouchableOpacity
-              onPress={() => {
-                if (viewMode === 'project-detail') setViewMode('yard-detail');
-                else setViewMode('list');
-              }}
-              style={styles.iconBtn}
-            >
-              <Feather name="arrow-left" size={20} color="#0F172A" />
-            </TouchableOpacity>
-          ) : (
-            <TouchableOpacity onPress={() => navigation.toggleDrawer()} style={styles.iconBtn}>
-              <Ionicons name="menu" size={24} color="#0F172A" />
-            </TouchableOpacity>
-          )}
-
-          <View>
-            <Text style={styles.appBarTitle}>
-              {viewMode === 'project-detail'
-                ? activeProjectInventory?.projectName || 'Project Stock Console'
-                : viewMode === 'yard-detail'
-                ? selectedYard?.yardName || 'Stockyard Hub'
-                : 'Stockyard Management'}
-            </Text>
-            <Text style={styles.appBarSubtitle}>
-              {viewMode === 'project-detail'
-                ? 'Vehicle Turnaround & Contract Balance'
-                : viewMode === 'yard-detail'
-                ? `${selectedYard?.yardCode || ''} • ${selectedYard?.location || ''}`
-                : 'Spatial digital twins, weighbridge & portals'}
-            </Text>
-          </View>
+      {/* 1. TOP BRANDING ROW (STRATUM | COMPANY NAME) */}
+      <View style={styles.topBrandingRow}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <TouchableOpacity
+            onPress={() => {
+              if (viewMode === 'project-detail') {
+                setViewMode('yard-detail');
+              } else if (viewMode === 'yard-detail') {
+                setViewMode('list');
+              } else if (navigation?.canGoBack && navigation.canGoBack()) {
+                navigation.goBack();
+              } else {
+                navigation.navigate('Dashboard');
+              }
+            }}
+            style={styles.iconBtn}
+            activeOpacity={0.7}
+          >
+            <Ionicons name="chevron-back" size={18} color="#0F172A" />
+          </TouchableOpacity>
+          <Text style={styles.brandTitle}>STRATUM</Text>
         </View>
+        <Text style={styles.companyTitle}>MERIDIAN INFRASTRUCTURE</Text>
+      </View>
 
-        <TouchableOpacity onPress={onRefresh} style={styles.iconBtn}>
-          <Ionicons name="refresh" size={18} color="#00705a" />
+      {/* 2. PAGE HEADER: Title & Create Action */}
+      <View style={styles.headerRow}>
+        <Text style={styles.mainTitle}>
+          {viewMode === 'project-detail'
+            ? activeProjectInventory?.projectName || 'Project Stock Console'
+            : viewMode === 'yard-detail'
+            ? selectedYard?.yardName || 'Stockyard Hub'
+            : 'Stockyard network'}
+        </Text>
+        <TouchableOpacity
+          onPress={() => setIsReceiveModalOpen(true)}
+          style={styles.createBtn}
+          activeOpacity={0.8}
+        >
+          <Feather name="plus" size={14} color="#FFFFFF" />
+          <Text style={styles.createBtnText}>Quick Slip</Text>
         </TouchableOpacity>
+      </View>
+
+      <View style={styles.subHeaderRow}>
+        <Text style={styles.subHeaderDesc}>
+          {viewMode === 'project-detail'
+            ? 'Vehicle Turnaround & Contract Balance'
+            : viewMode === 'yard-detail'
+            ? `${selectedYard?.yardCode || ''} • ${selectedYard?.location || ''}`
+            : 'Centrally managed material depots & weighbridges'}
+        </Text>
+        <Text style={styles.dateLabel}>
+          {new Intl.DateTimeFormat('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }).format(new Date())}
+        </Text>
       </View>
 
       {loading ? (
         <View style={styles.centerBox}>
-          <ActivityIndicator size="large" color="#00705a" />
+          <ActivityIndicator size="large" color="#46B351" />
           <Text style={styles.loadingText}>Loading stockyard operations...</Text>
         </View>
       ) : (
         <ScrollView
           style={{ flex: 1 }}
-          contentContainerStyle={{ padding: 16, paddingBottom: 40 }}
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={['#00705a']} />}
+          contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 40 }}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={['#46B351']} />}
         >
           {/* ==================================================== */}
           {/* VIEW MODE 1: STOCKYARDS LIST                         */}
           {/* ==================================================== */}
           {viewMode === 'list' && (
             <View style={{ gap: 14 }}>
-              {/* Summary Banner */}
-              <LinearGradient
-                colors={['#0F172A', '#03261F']}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 1 }}
-                style={styles.bannerCard}
-              >
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                  <MaterialCommunityIcons name="scale-bathroom" size={18} color="#34D399" />
-                  <Text style={styles.bannerTag}>STOCKYARD & WEIGHBRIDGE NETWORK</Text>
-                </View>
-                <Text style={styles.bannerTitle}>Centrally Managed Material Depots</Text>
-                <Text style={styles.bannerSubtitle}>
-                  Real-time storage capacities, automated weighbridge integration, rail siding & tipper logs.
-                </Text>
+              {/* Stratum Depot Capacity Card */}
+              <View style={styles.dashboardCard}>
+                <Text style={styles.cardHeaderSmall}>DEPOT CAPACITY & FLOW HEALTH</Text>
 
-                <View style={styles.bannerStatsRow}>
-                  <View style={styles.bannerStatCol}>
-                    <Text style={styles.bannerStatValue}>{stockyards.length}</Text>
-                    <Text style={styles.bannerStatLabel}>ACTIVE HUBS</Text>
+                <View style={styles.healthContentRow}>
+                  {/* Circular Donut Metric Gauge */}
+                  <View style={styles.gaugeContainer}>
+                    <View style={styles.gaugeRingOuter}>
+                      <View style={styles.gaugeRingInner}>
+                        <Text style={styles.gaugeValueText}>
+                          {Math.round(((stockyards.reduce((sum, y) => sum + (parseFloat(String(y.currentOccupancyTons || 0))), 0)) / Math.max(1, stockyards.reduce((sum, y) => sum + (parseFloat(String(y.totalCapacityTons || 50000))), 0))) * 100)}%
+                        </Text>
+                        <Text style={styles.gaugeSubText}>Occupied</Text>
+                      </View>
+                    </View>
                   </View>
-                  <View style={styles.bannerStatCol}>
-                    <Text style={styles.bannerStatValue}>
-                      {stockyards.reduce((sum, y) => sum + (parseFloat(String(y.totalCapacityTons || 0))), 0).toLocaleString()} MT
+
+                  {/* Metric 1 */}
+                  <View style={styles.metricBlock}>
+                    <Text style={styles.metricPrimaryValue}>{stockyards.length}</Text>
+                    <Text style={styles.metricPrimaryLabel}>Active depots</Text>
+                    <Text style={styles.metricSecondarySub}>Storage network</Text>
+                  </View>
+
+                  {/* Metric 2 */}
+                  <View style={styles.metricBlock}>
+                    <Text style={styles.metricPrimaryValue}>
+                      {Math.round((stockyards.reduce((sum, y) => sum + (parseFloat(String(y.totalCapacityTons || 0))), 0)) / 1000)}k MT
                     </Text>
-                    <Text style={styles.bannerStatLabel}>TOTAL CAPACITY</Text>
+                    <Text style={styles.metricPrimaryLabel}>Total capacity</Text>
+                    <Text style={styles.metricSecondarySub}>Material storage</Text>
                   </View>
                 </View>
-              </LinearGradient>
+              </View>
 
               {/* Search Bar */}
               <View style={styles.searchBox}>
@@ -524,7 +544,7 @@ export default function StockyardScreen({ navigation }: any) {
                         </View>
 
                         <View style={styles.wbBadge}>
-                          <MaterialCommunityIcons name="scale" size={12} color="#00705a" />
+                          <MaterialCommunityIcons name="scale" size={12} color="#46B351" />
                           <Text style={styles.wbBadgeText}>{yard.weighbridgeInstalled ? `${yard.weighbridgeCapacityTons || 100}T WB` : 'No WB'}</Text>
                         </View>
                       </View>
@@ -557,7 +577,7 @@ export default function StockyardScreen({ navigation }: any) {
                         </View>
                         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
                           <Text style={styles.viewDetailsText}>Open Hub Console</Text>
-                          <Feather name="chevron-right" size={14} color="#00705a" />
+                          <Feather name="chevron-right" size={14} color="#46B351" />
                         </View>
                       </View>
                     </TouchableOpacity>
@@ -614,7 +634,7 @@ export default function StockyardScreen({ navigation }: any) {
                   style={[styles.segmentBtn, yardTab === 'stockpoints' && styles.segmentBtnActive]}
                   onPress={() => setYardTab('stockpoints')}
                 >
-                  <MaterialCommunityIcons name="cube-outline" size={16} color={yardTab === 'stockpoints' ? '#00705a' : '#64748B'} />
+                  <MaterialCommunityIcons name="cube-outline" size={16} color={yardTab === 'stockpoints' ? '#46B351' : '#64748B'} />
                   <Text style={[styles.segmentBtnText, yardTab === 'stockpoints' && styles.segmentBtnTextActive]}>
                     Stock Points ({effectiveRacks.length})
                   </Text>
@@ -624,7 +644,7 @@ export default function StockyardScreen({ navigation }: any) {
                   style={[styles.segmentBtn, yardTab === 'portals' && styles.segmentBtnActive]}
                   onPress={() => setYardTab('portals')}
                 >
-                  <Feather name="folder" size={15} color={yardTab === 'portals' ? '#00705a' : '#64748B'} />
+                  <Feather name="folder" size={15} color={yardTab === 'portals' ? '#46B351' : '#64748B'} />
                   <Text style={[styles.segmentBtnText, yardTab === 'portals' && styles.segmentBtnTextActive]}>
                     Project Portals ({projectInventory.length})
                   </Text>
@@ -669,7 +689,7 @@ export default function StockyardScreen({ navigation }: any) {
                         key={sp.id || idx}
                         style={[
                           styles.stockPointCard,
-                          isExpanded && { borderColor: '#00705a', borderWidth: 2, backgroundColor: '#FFFFFF' }
+                          isExpanded && { borderColor: '#46B351', borderWidth: 2, backgroundColor: '#FFFFFF' }
                         ]}
                         activeOpacity={0.92}
                         onPress={() => setExpandedPointId(isExpanded ? null : sp.id)}
@@ -693,10 +713,10 @@ export default function StockyardScreen({ navigation }: any) {
                               <Text style={styles.spTypeBadgeText}>{(sp.locationType || 'Bay').toUpperCase()}</Text>
                             </View>
                             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>
-                              <Text style={{ fontSize: 9, fontWeight: '800', color: isExpanded ? '#00705a' : '#4F46E5' }}>
+                              <Text style={{ fontSize: 9, fontWeight: '800', color: isExpanded ? '#46B351' : '#0284C7' }}>
                                 {isExpanded ? 'Hide Ledger' : 'Tap for Ledger'}
                               </Text>
-                              <Feather name={isExpanded ? 'chevron-up' : 'chevron-down'} size={10} color={isExpanded ? '#00705a' : '#4F46E5'} />
+                              <Feather name={isExpanded ? 'chevron-up' : 'chevron-down'} size={10} color={isExpanded ? '#46B351' : '#0284C7'} />
                             </View>
                           </View>
                         </View>
@@ -715,7 +735,7 @@ export default function StockyardScreen({ navigation }: any) {
                                 styles.progressBarFill,
                                 {
                                   width: `${occPct}%`,
-                                  backgroundColor: occPct > 85 ? '#EF4444' : occPct > 60 ? '#F59E0B' : '#00705a'
+                                  backgroundColor: occPct > 85 ? '#EF4444' : occPct > 60 ? '#F59E0B' : '#46B351'
                                 }
                               ]}
                             />
@@ -726,7 +746,7 @@ export default function StockyardScreen({ navigation }: any) {
                         <View style={styles.spFlowGrid}>
                           <View style={styles.spFlowBox}>
                             <Text style={styles.spFlowLabel}>📥 CAME</Text>
-                            <Text style={[styles.spFlowVal, { color: '#00705a' }]}>
+                            <Text style={[styles.spFlowVal, { color: '#46B351' }]}>
                               +{totalCame.toLocaleString()} MT
                             </Text>
                           </View>
@@ -737,8 +757,8 @@ export default function StockyardScreen({ navigation }: any) {
                             </Text>
                           </View>
                           <View style={[styles.spFlowBox, { backgroundColor: '#ECFDF5', borderColor: '#A7F3D0' }]}>
-                            <Text style={[styles.spFlowLabel, { color: '#00705a' }]}>📦 ON HAND</Text>
-                            <Text style={[styles.spFlowVal, { color: '#00705a', fontWeight: '900' }]}>
+                            <Text style={[styles.spFlowLabel, { color: '#46B351' }]}>📦 ON HAND</Text>
+                            <Text style={[styles.spFlowVal, { color: '#46B351', fontWeight: '900' }]}>
                               {occ.toLocaleString()} MT
                             </Text>
                           </View>
@@ -753,12 +773,12 @@ export default function StockyardScreen({ navigation }: any) {
 
                           <View style={{ flexDirection: 'row', gap: 6 }}>
                             <TouchableOpacity
-                              style={[styles.spHistoryBtn, isExpanded && { backgroundColor: '#ECFDF5', borderColor: '#00705a' }]}
+                              style={[styles.spHistoryBtn, isExpanded && { backgroundColor: '#ECFDF5', borderColor: '#46B351' }]}
                               activeOpacity={0.8}
                               onPress={() => setExpandedPointId(isExpanded ? null : sp.id)}
                             >
-                              <Feather name={isExpanded ? "chevron-up" : "list"} size={12} color={isExpanded ? "#00705a" : "#4F46E5"} />
-                              <Text style={[styles.spHistoryBtnText, isExpanded && { color: '#00705a' }]}>
+                              <Feather name={isExpanded ? "chevron-up" : "list"} size={12} color={isExpanded ? "#46B351" : "#0284C7"} />
+                              <Text style={[styles.spHistoryBtnText, isExpanded && { color: '#46B351' }]}>
                                 {isExpanded ? 'Hide Ledger' : 'Audit Ledger'}
                               </Text>
                             </TouchableOpacity>
@@ -777,7 +797,7 @@ export default function StockyardScreen({ navigation }: any) {
                                 setIsReceiveModalOpen(true);
                               }}
                             >
-                              <Feather name="arrow-down-left" size={12} color="#00705a" />
+                              <Feather name="arrow-down-left" size={12} color="#46B351" />
                               <Text style={styles.spShiftBtnText}>Receive In</Text>
                             </TouchableOpacity>
                           </View>
@@ -792,7 +812,7 @@ export default function StockyardScreen({ navigation }: any) {
                               </Text>
                               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
                                 <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: '#10B981' }} />
-                                <Text style={{ fontSize: 10, color: '#00705a', fontWeight: '800' }}>In-Page Audit</Text>
+                                <Text style={{ fontSize: 10, color: '#46B351', fontWeight: '800' }}>In-Page Audit</Text>
                               </View>
                             </View>
 
@@ -803,8 +823,8 @@ export default function StockyardScreen({ navigation }: any) {
                                 <Text style={[styles.spFlowVal, { color: '#0F172A' }]}>{cap.toLocaleString()} MT</Text>
                               </View>
                               <View style={[styles.spFlowBox, { backgroundColor: '#ECFDF5', borderColor: '#A7F3D0' }]}>
-                                <Text style={[styles.spFlowLabel, { color: '#00705a' }]}>ON HAND</Text>
-                                <Text style={[styles.spFlowVal, { color: '#00705a', fontWeight: '900' }]}>{occ.toLocaleString()} MT</Text>
+                                <Text style={[styles.spFlowLabel, { color: '#46B351' }]}>ON HAND</Text>
+                                <Text style={[styles.spFlowVal, { color: '#46B351', fontWeight: '900' }]}>{occ.toLocaleString()} MT</Text>
                               </View>
                               <View style={styles.spFlowBox}>
                                 <Text style={styles.spFlowLabel}>FREE SPACE</Text>
@@ -849,17 +869,17 @@ export default function StockyardScreen({ navigation }: any) {
                                   const isInward = tx.transactionType === 'INWARD';
                                   const isOutward = tx.transactionType === 'OUTWARD';
                                   return (
-                                    <View key={tx.id || tIdx} style={[styles.shiftCard, { backgroundColor: '#F8FAFC' }]}>
+                                    <View key={tx.id || tIdx} style={[styles.shiftCard, { backgroundColor: '#FFFFFF' }]}>
                                       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
                                         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                                           <View style={[styles.shiftTypeBadge, { backgroundColor: isInward ? '#ECFDF5' : isOutward ? '#FEF2F2' : '#EEF2FF' }]}>
-                                            <Text style={[styles.shiftTypeBadgeText, { color: isInward ? '#00705a' : isOutward ? '#DC2626' : '#4F46E5', fontSize: 9 }]}>
+                                            <Text style={[styles.shiftTypeBadgeText, { color: isInward ? '#46B351' : isOutward ? '#DC2626' : '#0284C7', fontSize: 9 }]}>
                                               {tx.transactionType.replace('_', ' ')}
                                             </Text>
                                           </View>
                                           <Text style={[styles.shiftCardTitle, { fontSize: 12 }]}>{tx.materialName}</Text>
                                         </View>
-                                        <Text style={[styles.shiftCardQty, { color: isInward ? '#00705a' : isOutward ? '#DC2626' : '#4F46E5', fontSize: 12 }]}>
+                                        <Text style={[styles.shiftCardQty, { color: isInward ? '#46B351' : isOutward ? '#DC2626' : '#0284C7', fontSize: 12 }]}>
                                           {isInward ? '+' : isOutward ? '-' : '↔ '}{Number(tx.quantity).toLocaleString()} {tx.unit || 'MT'}
                                         </Text>
                                       </View>
@@ -897,7 +917,7 @@ export default function StockyardScreen({ navigation }: any) {
                             {/* Quick In-Page Action */}
                             <View style={{ marginTop: 4 }}>
                               <TouchableOpacity
-                                style={[styles.modalSubmitBtn, { backgroundColor: '#00705a', paddingVertical: 10 }]}
+                                style={[styles.modalSubmitBtn, { backgroundColor: '#46B351', paddingVertical: 10 }]}
                                 onPress={() => {
                                   setReceiveForm(f => ({
                                     ...f,
@@ -973,7 +993,7 @@ export default function StockyardScreen({ navigation }: any) {
 
                           <View style={styles.portalCardFooter}>
                             <Text style={styles.portalFooterLink}>Open Inward Turnaround & Balance</Text>
-                        <Feather name="arrow-right" size={14} color="#00705a" />
+                        <Feather name="arrow-right" size={14} color="#46B351" />
                       </View>
                     </TouchableOpacity>
                   );
@@ -1052,7 +1072,7 @@ export default function StockyardScreen({ navigation }: any) {
               <View style={styles.sectionHeaderCard}>
                 <View style={{ flex: 1 }}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                    <Feather name="clock" size={15} color="#00705a" />
+                    <Feather name="clock" size={15} color="#46B351" />
                     <Text style={styles.sectionTitle}>1. Vehicle Turnaround & In-Time History</Text>
                   </View>
                   <Text style={styles.sectionDesc}>
@@ -1149,7 +1169,7 @@ export default function StockyardScreen({ navigation }: any) {
 
                           <View style={styles.weightItem}>
                             <Text style={styles.weightLabel}>Net Delivered</Text>
-                            <Text style={[styles.weightVal, { color: '#00705a', fontWeight: '900', fontSize: 14 }]}>
+                            <Text style={[styles.weightVal, { color: '#46B351', fontWeight: '900', fontSize: 14 }]}>
                               {rec.quantity.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} MT
                             </Text>
                           </View>
@@ -1230,7 +1250,7 @@ export default function StockyardScreen({ navigation }: any) {
                       }));
                     }}
                   >
-                    <Feather name="truck" size={18} color={carrierMode === 'TRUCK' ? '#00705a' : '#64748B'} />
+                    <Feather name="truck" size={18} color={carrierMode === 'TRUCK' ? '#46B351' : '#64748B'} />
                     <Text style={[styles.modeBtnText, carrierMode === 'TRUCK' && styles.modeBtnTextActive]}>
                       Road Truck
                     </Text>
@@ -1252,7 +1272,7 @@ export default function StockyardScreen({ navigation }: any) {
                       }));
                     }}
                   >
-                    <MaterialCommunityIcons name="train" size={20} color={carrierMode === 'RAIL_RAKE' ? '#00705a' : '#64748B'} />
+                    <MaterialCommunityIcons name="train" size={20} color={carrierMode === 'RAIL_RAKE' ? '#46B351' : '#64748B'} />
                     <Text style={[styles.modeBtnText, carrierMode === 'RAIL_RAKE' && styles.modeBtnTextActive]}>
                       Rail Wagon
                     </Text>
@@ -1372,7 +1392,7 @@ export default function StockyardScreen({ navigation }: any) {
                   </View>
 
                   <View style={{ flex: 1 }}>
-                    <Text style={[styles.inputLabel, { color: '#00705a', fontWeight: '900' }]}>Net (MT)</Text>
+                    <Text style={[styles.inputLabel, { color: '#46B351', fontWeight: '900' }]}>Net (MT)</Text>
                     <View style={styles.netDisplayBox}>
                       <Text style={styles.netDisplayText}>{receiveForm.netWeight || '0.00'}</Text>
                     </View>
@@ -1429,7 +1449,7 @@ export default function StockyardScreen({ navigation }: any) {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#FFFFFF',
   },
   appBar: {
     flexDirection: 'row',
@@ -1468,44 +1488,149 @@ const styles = StyleSheet.create({
     color: '#64748B',
     fontWeight: '600',
   },
-  bannerCard: {
-    borderRadius: 20,
-    padding: 18,
-    marginBottom: 4,
+  topBrandingRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 6,
+    paddingHorizontal: 16,
+    paddingTop: 8,
   },
-  bannerTag: {
-    fontSize: 10,
-    fontWeight: '900',
-    color: '#34D399',
+  brandTitle: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: '#46B351',
+    letterSpacing: 1.2,
+  },
+  companyTitle: {
+    fontSize: 9.5,
+    fontWeight: '700',
+    color: '#64748B',
     letterSpacing: 0.8,
   },
-  bannerTitle: {
-    fontSize: 18,
-    fontWeight: '900',
-    color: '#FFFFFF',
-    marginTop: 6,
-  },
-  bannerSubtitle: {
-    fontSize: 12,
-    color: '#94A3B8',
-    marginTop: 4,
-    lineHeight: 18,
-  },
-  bannerStatsRow: {
+  headerRow: {
     flexDirection: 'row',
-    gap: 16,
-    marginTop: 16,
-    paddingTop: 14,
-    borderTopWidth: 1,
-    borderTopColor: 'rgba(255, 255, 255, 0.1)',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: 16,
   },
-  bannerStatCol: {
+  mainTitle: {
+    fontSize: 24,
+    fontWeight: '800',
+    color: '#0F172A',
+    letterSpacing: -0.5,
+  },
+  subHeaderRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginTop: 2,
+    marginBottom: 10,
+    paddingHorizontal: 16,
+  },
+  subHeaderDesc: {
+    fontSize: 11,
+    fontWeight: '500',
+    color: '#64748B',
     flex: 1,
+    paddingRight: 8,
   },
-  bannerStatValue: {
-    fontSize: 20,
-    fontWeight: '900',
+  dateLabel: {
+    fontSize: 11,
+    color: '#64748B',
+    fontWeight: '500',
+  },
+  dashboardCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    padding: 14,
+    shadowColor: '#0F172A',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.04,
+    shadowRadius: 2,
+    elevation: 1,
+    marginBottom: 8,
+  },
+  cardHeaderSmall: {
+    fontSize: 9.5,
+    fontWeight: '800',
+    color: '#64748B',
+    letterSpacing: 0.8,
+    marginBottom: 10,
+  },
+  healthContentRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  gaugeContainer: {
+    width: 80,
+    height: 80,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  gaugeRingOuter: {
+    width: 74,
+    height: 74,
+    borderRadius: 37,
+    borderWidth: 5,
+    borderColor: '#46B351',
+    borderTopColor: '#E2E8F0',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  gaugeRingInner: {
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  gaugeValueText: {
+    fontSize: 14,
+    fontWeight: '800',
+    color: '#0F172A',
+  },
+  gaugeSubText: {
+    fontSize: 8.5,
+    color: '#64748B',
+    fontWeight: '600',
+    marginTop: -2,
+  },
+  metricBlock: {
+    justifyContent: 'center',
+    paddingLeft: 4,
+  },
+  metricPrimaryValue: {
+    fontSize: 22,
+    fontWeight: '800',
+    color: '#0F172A',
+    letterSpacing: -0.5,
+  },
+  metricPrimaryLabel: {
+    fontSize: 10,
+    color: '#64748B',
+    fontWeight: '600',
+    marginTop: 1,
+  },
+  metricSecondarySub: {
+    fontSize: 10,
+    color: '#94A3B8',
+    fontWeight: '500',
+    marginTop: 4,
+  },
+  createBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: '#46B351',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 8,
+  },
+  createBtnText: {
     color: '#FFFFFF',
+    fontSize: 12,
+    fontWeight: '800',
   },
   bannerStatLabel: {
     fontSize: 9,
@@ -1532,20 +1657,20 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   sectionHeaderLabel: {
-    fontSize: 11,
-    fontWeight: '900',
+    fontSize: 9.5,
+    fontWeight: '800',
     color: '#64748B',
     letterSpacing: 0.8,
   },
   card: {
     backgroundColor: '#FFFFFF',
-    borderRadius: 18,
-    padding: 16,
+    borderRadius: 14,
+    padding: 14,
     borderWidth: 1,
     borderColor: '#E2E8F0',
   },
   codeBadge: {
-    fontSize: 10,
+    fontSize: 9.5,
     fontWeight: '900',
     backgroundColor: '#0F172A',
     color: '#FDE047',
@@ -1554,7 +1679,7 @@ const styles = StyleSheet.create({
     borderRadius: 4,
   },
   divisionBadge: {
-    fontSize: 10,
+    fontSize: 9.5,
     fontWeight: '700',
     backgroundColor: '#F1F5F9',
     color: '#475569',
@@ -1563,13 +1688,13 @@ const styles = StyleSheet.create({
     borderRadius: 4,
   },
   cardTitle: {
-    fontSize: 15,
-    fontWeight: '800',
+    fontSize: 12,
+    fontWeight: '700',
     color: '#0F172A',
-    marginTop: 6,
+    marginTop: 4,
   },
   cardLocation: {
-    fontSize: 12,
+    fontSize: 10,
     color: '#64748B',
     fontWeight: '500',
   },
@@ -1578,55 +1703,55 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 4,
     backgroundColor: '#ECFDF5',
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 8,
+    paddingHorizontal: 7,
+    paddingVertical: 3,
+    borderRadius: 6,
     borderWidth: 1,
     borderColor: '#A7F3D0',
   },
   wbBadgeText: {
-    fontSize: 10,
+    fontSize: 9.5,
     fontWeight: '800',
-    color: '#00705a',
+    color: '#46B351',
   },
   progressLabel: {
-    fontSize: 11,
-    fontWeight: '700',
+    fontSize: 10,
+    fontWeight: '600',
     color: '#64748B',
   },
   progressValue: {
-    fontSize: 11,
-    fontWeight: '800',
+    fontSize: 10,
+    fontWeight: '700',
     color: '#0F172A',
   },
   progressBarTrack: {
-    height: 6,
+    height: 4,
     backgroundColor: '#E2E8F0',
-    borderRadius: 3,
+    borderRadius: 2,
     overflow: 'hidden',
   },
   progressBarFill: {
-    height: 6,
-    borderRadius: 3,
+    height: 4,
+    borderRadius: 2,
   },
   cardFooter: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginTop: 12,
-    paddingTop: 10,
+    marginTop: 10,
+    paddingTop: 8,
     borderTopWidth: 1,
     borderTopColor: '#F1F5F9',
   },
   footerText: {
-    fontSize: 11,
-    fontWeight: '600',
+    fontSize: 10,
+    fontWeight: '500',
     color: '#64748B',
   },
   viewDetailsText: {
     fontSize: 11,
     fontWeight: '800',
-    color: '#00705a',
+    color: '#46B351',
   },
   hubHeaderCard: {
     backgroundColor: '#FFFFFF',
@@ -1638,7 +1763,7 @@ const styles = StyleSheet.create({
   hubCodeBadge: {
     fontSize: 10,
     fontWeight: '900',
-    color: '#00705a',
+    color: '#46B351',
   },
   hubTitle: {
     fontSize: 18,
@@ -1662,7 +1787,7 @@ const styles = StyleSheet.create({
   hubStatusText: {
     fontSize: 9,
     fontWeight: '900',
-    color: '#00705a',
+    color: '#46B351',
   },
   hubMetricsGrid: {
     flexDirection: 'row',
@@ -1675,7 +1800,7 @@ const styles = StyleSheet.create({
   },
   hubMetricBox: {
     width: '48%',
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#FFFFFF',
     borderRadius: 12,
     padding: 10,
     borderWidth: 1,
@@ -1712,7 +1837,7 @@ const styles = StyleSheet.create({
   portalCommodity: {
     fontSize: 11,
     fontWeight: '600',
-    color: '#00705a',
+    color: '#46B351',
     marginTop: 2,
   },
   portalAvailableBadge: {
@@ -1724,12 +1849,12 @@ const styles = StyleSheet.create({
   portalAvailableText: {
     fontSize: 11,
     fontWeight: '900',
-    color: '#00705a',
+    color: '#46B351',
   },
   portalStatsRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#FFFFFF',
     borderRadius: 10,
     padding: 10,
     marginTop: 10,
@@ -1754,7 +1879,7 @@ const styles = StyleSheet.create({
   portalFooterLink: {
     fontSize: 11,
     fontWeight: '800',
-    color: '#00705a',
+    color: '#46B351',
   },
   balanceBanner: {
     borderRadius: 20,
@@ -1839,7 +1964,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: '#00705a',
+    backgroundColor: '#46B351',
     paddingHorizontal: 12,
     paddingVertical: 8,
     borderRadius: 10,
@@ -1915,7 +2040,7 @@ const styles = StyleSheet.create({
   tripWeightsRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#FFFFFF',
     borderRadius: 10,
     padding: 8,
     marginTop: 8,
@@ -1957,7 +2082,7 @@ const styles = StyleSheet.create({
   grnText: {
     fontSize: 9,
     fontWeight: '900',
-    color: '#00705a',
+    color: '#46B351',
   },
   emptyCard: {
     backgroundColor: '#FFFFFF',
@@ -2027,7 +2152,7 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   modalInput: {
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#FFFFFF',
     borderWidth: 1,
     borderColor: '#E2E8F0',
     borderRadius: 12,
@@ -2050,7 +2175,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
   },
   modeBtnActive: {
-    borderColor: '#00705a',
+    borderColor: '#46B351',
     backgroundColor: '#ECFDF5',
   },
   modeBtnText: {
@@ -2059,7 +2184,7 @@ const styles = StyleSheet.create({
     color: '#64748B',
   },
   modeBtnTextActive: {
-    color: '#00705a',
+    color: '#46B351',
     fontWeight: '900',
   },
   rosterChip: {
@@ -2072,7 +2197,7 @@ const styles = StyleSheet.create({
   },
   rosterChipActive: {
     backgroundColor: '#ECFDF5',
-    borderColor: '#00705a',
+    borderColor: '#46B351',
   },
   rosterChipNum: {
     fontSize: 11,
@@ -2080,7 +2205,7 @@ const styles = StyleSheet.create({
     color: '#334155',
   },
   rosterChipNumActive: {
-    color: '#00705a',
+    color: '#46B351',
   },
   rosterChipType: {
     fontSize: 9,
@@ -2097,7 +2222,7 @@ const styles = StyleSheet.create({
   wbCardTitle: {
     fontSize: 11,
     fontWeight: '900',
-    color: '#00705a',
+    color: '#46B351',
     marginBottom: 8,
     textTransform: 'uppercase',
   },
@@ -2113,7 +2238,7 @@ const styles = StyleSheet.create({
   netDisplayText: {
     fontSize: 13,
     fontWeight: '900',
-    color: '#00705a',
+    color: '#46B351',
   },
   previewBox: {
     backgroundColor: '#0F172A',
@@ -2136,7 +2261,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    backgroundColor: '#00705a',
+    backgroundColor: '#46B351',
     paddingVertical: 14,
     borderRadius: 14,
     marginTop: 10,
@@ -2177,7 +2302,7 @@ const styles = StyleSheet.create({
     color: '#64748B',
   },
   segmentBtnTextActive: {
-    color: '#00705a',
+    color: '#46B351',
     fontWeight: '900',
   },
   stockPointCard: {
@@ -2246,7 +2371,7 @@ const styles = StyleSheet.create({
   },
   spFlowBox: {
     flex: 1,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#FFFFFF',
     borderWidth: 1,
     borderColor: '#E2E8F0',
     borderRadius: 10,
@@ -2283,7 +2408,7 @@ const styles = StyleSheet.create({
     gap: 4,
     paddingHorizontal: 10,
     paddingVertical: 6,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#FFFFFF',
     borderWidth: 1,
     borderColor: '#E2E8F0',
     borderRadius: 8,
@@ -2291,7 +2416,7 @@ const styles = StyleSheet.create({
   spHistoryBtnText: {
     fontSize: 11,
     fontWeight: '800',
-    color: '#4F46E5',
+    color: '#0284C7',
   },
   spShiftBtn: {
     flexDirection: 'row',
@@ -2307,7 +2432,7 @@ const styles = StyleSheet.create({
   spShiftBtnText: {
     fontSize: 11,
     fontWeight: '800',
-    color: '#00705a',
+    color: '#46B351',
   },
   segmentedTabBtn: {
     backgroundColor: '#F1F5F9',
@@ -2316,8 +2441,8 @@ const styles = StyleSheet.create({
     borderColor: '#E2E8F0',
   },
   segmentedTabBtnActive: {
-    backgroundColor: '#00705a',
-    borderColor: '#00705a',
+    backgroundColor: '#46B351',
+    borderColor: '#46B351',
   },
   segmentedTabText: {
     fontWeight: '700',

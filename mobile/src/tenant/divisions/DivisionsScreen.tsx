@@ -330,7 +330,7 @@ export default function DivisionsScreen() {
             <Text style={styles.noPincodesText}>No pincodes registered</Text>
           )}
 
-          <View style={[styles.pinTag, { backgroundColor: '#F8FAFC', borderColor: '#E2E8F0', flexDirection: 'row', alignItems: 'center' }]}>
+          <View style={[styles.pinTag, { backgroundColor: '#FFFFFF', borderColor: '#E2E8F0', flexDirection: 'row', alignItems: 'center' }]}>
             <Feather name="users" size={10} color="#64748B" style={{ marginRight: 4 }} />
             <Text style={[styles.pinTagText, { color: '#64748B' }]}>{item.member_count || 0} Staff</Text>
           </View>
@@ -654,7 +654,7 @@ export default function DivisionsScreen() {
                         const nameParts = member.name.trim().split(' ');
                         const initials = nameParts.map((p: string) => p[0]).join('').toUpperCase().substring(0, 2);
                         return (
-                          <View key={member.id} style={{ backgroundColor: '#F8FAFC', borderWidth: 1, borderColor: '#E2E8F0', padding: 12, borderRadius: 14, gap: 8 }}>
+                          <View key={member.id} style={{ backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#E2E8F0', padding: 12, borderRadius: 14, gap: 8 }}>
                             <View style={{ flexDirection: 'row', alignItems: 'center' }}>
                               <View style={{ width: 32, height: 32, borderRadius: 8, backgroundColor: '#EFF6FF', alignItems: 'center', justifyContent: 'center', marginRight: 10 }}>
                                 <Text style={{ fontSize: 11, fontWeight: '800', color: '#2563EB' }}>{initials || 'U'}</Text>
@@ -686,7 +686,7 @@ export default function DivisionsScreen() {
                       })}
                     </View>
                   ) : (
-                    <View style={{ alignItems: 'center', justifyContent: 'center', paddingVertical: 18, backgroundColor: '#F8FAFC', borderStyle: 'dashed', borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 10, marginTop: 8 }}>
+                    <View style={{ alignItems: 'center', justifyContent: 'center', paddingVertical: 18, backgroundColor: '#FFFFFF', borderStyle: 'dashed', borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 10, marginTop: 8 }}>
                       <Feather name="users" size={18} color="#94A3B8" />
                       <Text style={{ fontSize: 11, fontWeight: '700', color: '#64748B', marginTop: 4 }}>No staff assigned</Text>
                     </View>
@@ -711,7 +711,7 @@ export default function DivisionsScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#FFFFFF',
   },
   header: {
     height: 56,

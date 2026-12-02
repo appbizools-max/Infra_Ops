@@ -1,368 +1,579 @@
-import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, ScrollView } from 'react-native';
-import { Ionicons, Feather } from '@expo/vector-icons';
-import { LinearGradient } from 'expo-linear-gradient';
+import React, { useState, useEffect } from 'react';
+import { View, Text, StyleSheet, TouchableOpacity, ScrollView, RefreshControl } from 'react-native';
+import { Feather, Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
+import { mobileApiFetch } from '../../../services/api';
 
 interface Project {
   id: string;
   name: string;
-  location: string;
-  locationBlock?: string;
-  status: string;
+  location?: string;
+  status?: string;
+  supervisor?: string;
+  region?: string;
+  movementsCount?: number;
+  progressPercent?: number;
 }
 
 interface ProfileData {
   adminName: string;
   companyName: string;
-  industryType: string;
-  companySize?: string;
-  companyWebsite?: string;
-  gstNumber?: string;
-  city: string;
-  state: string;
-  country: string;
-  pincode: string;
-  designation: string;
-  email: string;
+  industryType?: string;
+  designation?: string;
 }
 
 interface AdminDashboardViewProps {
   profile: ProfileData;
-  pinnedProjects: Project[];
+  pinnedProjects?: Project[];
   navigation: any;
 }
 
-export default function AdminDashboardView({ profile, pinnedProjects, navigation }: AdminDashboardViewProps) {
+export default function AdminDashboardView({ profile, navigation }: AdminDashboardViewProps) {
+  const [activeTab, setActiveTab] = useState<'Overview' | 'Execution' | 'Resources'>('Overview');
+  const [selectedProjectFilter, setSelectedProjectFilter] = useState('All projects');
+  const [projectsList, setProjectsList] = useState<any[]>([]);
+  const [corridorsCount, setCorridorsCount] = useState<number>(6);
+  const [worksitesCount, setWorksitesCount] = useState<number>(38);
+  const [activeMovementsCount, setActiveMovementsCount] = useState<number>(186);
+
+  // Load real projects & corridors counts
+  useEffect(() => {
+    const loadStats = async () => {
+      try {
+        const [projRes, corrRes, siteRes] = await Promise.all([
+          mobileApiFetch('/api/tenant/projects').catch(() => null),
+          mobileApiFetch('/api/tenant/operations-corridors').catch(() => null),
+          mobileApiFetch('/api/tenant/worksites').catch(() => null)
+        ]);
+        if (projRes?.ok) {
+          const p = await projRes.json();
+          if (Array.isArray(p) && p.length > 0) setProjectsList(p);
+        }
+        if (corrRes?.ok) {
+          const c = await corrRes.json();
+          if (Array.isArray(c)) setCorridorsCount(c.length);
+        }
+        if (siteRes?.ok) {
+          const s = await siteRes.json();
+          if (Array.isArray(s)) setWorksitesCount(s.length);
+        }
+      } catch (e) {
+        // Fallback to sample data
+      }
+    };
+    loadStats();
+  }, []);
+
+  const todayFormatted = new Intl.DateTimeFormat('en-GB', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric'
+  }).format(new Date());
+
+  // Reference UI mock/live project register list
+  const registerItems = projectsList.length > 0 ? projectsList.slice(0, 5).map((p, idx) => ({
+    id: p.project_id || p.id?.toString() || `p-${idx}`,
+    name: p.name || 'Industrial Corridor Expansion',
+    supervisor: p.project_head || p.site_in_charge || (idx % 2 === 0 ? 'J. Mitchell · Northern' : 'S. Kapoor · Coastal'),
+    movements: 68 - idx * 14 > 10 ? 68 - idx * 14 : 25,
+    progress: [76, 61, 84, 43, 90][idx % 5],
+    statusColor: idx === 1 ? '#991B1B' : '#0284C7'
+  })) : [
+    { id: '1', name: 'North Link Expansion', supervisor: 'J. Mitchell · Northern', movements: 68, progress: 76, statusColor: '#0284C7' },
+    { id: '2', name: 'Port Access Phase II', supervisor: 'S. Kapoor · Coastal', movements: 52, progress: 61, statusColor: '#991B1B' },
+    { id: '3', name: 'Eastern Corridor', supervisor: 'D. Okafor · Eastern', movements: 41, progress: 84, statusColor: '#0284C7' },
+    { id: '4', name: 'Rivergate Terminal', supervisor: 'M. Chen · Central', movements: 25, progress: 43, statusColor: '#0284C7' }
+  ];
+
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.content}>
-      <View style={styles.welcomeCard}>
-        <Text style={styles.welcomeTitle}>Welcome back, {profile.adminName}!</Text>
-        <Text style={styles.welcomeSubtitle}>Managing operations for {profile.companyName}</Text>
+    <View style={styles.container}>
+      {/* 1. TOP BRANDING ROW (STRATUM | COMPANY NAME) */}
+      <View style={styles.topBrandingRow}>
+        <Text style={styles.brandTitle}>STRATUM</Text>
+        <Text style={styles.companyTitle}>
+          {(profile?.companyName || 'MERIDIAN INFRASTRUCTURE').toUpperCase()}
+        </Text>
       </View>
 
-      <Text style={styles.sectionLabel}>Company Information</Text>
+      {/* 2. PAGE HEADER: Portfolio intelligence & Filter / Date */}
+      <View style={styles.headerRow}>
+        <Text style={styles.mainTitle}>Portfolio intelligence</Text>
+      </View>
+
+      <View style={styles.subHeaderRow}>
+        <TouchableOpacity style={styles.filterDropdownBtn} activeOpacity={0.7}>
+          <Text style={styles.filterDropdownText}>{selectedProjectFilter}</Text>
+          <Feather name="chevron-down" size={14} color="#64748B" style={{ marginLeft: 4 }} />
+        </TouchableOpacity>
+        <Text style={styles.dateLabel}>{todayFormatted}</Text>
+      </View>
+
+      {/* 3. SEGMENTED TABS (Overview | Execution | Resources) */}
+      <View style={styles.tabContainer}>
+        {(['Overview', 'Execution', 'Resources'] as const).map((tab) => {
+          const isSelected = activeTab === tab;
+          return (
+            <TouchableOpacity
+              key={tab}
+              onPress={() => setActiveTab(tab)}
+              style={[styles.tabButton, isSelected && styles.tabButtonActive]}
+              activeOpacity={0.7}
+            >
+              <Text style={[styles.tabText, isSelected && styles.tabTextActive]}>
+                {tab}
+              </Text>
+            </TouchableOpacity>
+          );
+        })}
+      </View>
+
+      {/* 4. EXECUTION HEALTH CARD */}
       <View style={styles.card}>
-        <DashboardRow icon="business-outline" label="Company Name" value={profile.companyName} />
-        <DashboardRow icon="pricetag-outline" label="Industry Type" value={profile.industryType} />
-        <DashboardRow icon="people-outline" label="Company Size" value={profile.companySize || 'Not Provided'} />
-        <DashboardRow icon="globe-outline" label="Website" value={profile.companyWebsite || 'Not Provided'} />
-        <DashboardRow icon="document-text-outline" label="GST Number" value={profile.gstNumber || 'Not Provided'} />
+        <Text style={styles.cardHeaderSmall}>EXECUTION HEALTH</Text>
+
+        <View style={styles.healthContentRow}>
+          {/* Circular Donut Metric Gauge */}
+          <View style={styles.gaugeContainer}>
+            <View style={styles.gaugeRingOuter}>
+              <View style={styles.gaugeRingInner}>
+                <Text style={styles.gaugeValueText}>94.2%</Text>
+                <Text style={styles.gaugeSubText}>On time</Text>
+              </View>
+            </View>
+          </View>
+
+          {/* Metric 1: Active Movements & Corridors */}
+          <View style={styles.metricBlock}>
+            <Text style={styles.metricPrimaryValue}>{activeMovementsCount}</Text>
+            <Text style={styles.metricPrimaryLabel}>Active movements</Text>
+            <Text style={styles.metricSecondarySub}>{corridorsCount} corridors</Text>
+          </View>
+
+          {/* Metric 2: Active Projects & Sites */}
+          <View style={styles.metricBlock}>
+            <Text style={styles.metricPrimaryValue}>
+              {projectsList.length > 0 ? projectsList.length : 24}
+            </Text>
+            <Text style={styles.metricPrimaryLabel}>Active projects</Text>
+            <Text style={styles.metricSecondarySub}>{worksitesCount} sites</Text>
+          </View>
+        </View>
       </View>
 
-      <Text style={styles.sectionLabel}>Location &amp; Plan</Text>
-      <View style={styles.card}>
-        <DashboardRow icon="map-outline" label="City &amp; State" value={`${profile.city}, ${profile.state}`} />
-        <DashboardRow icon="globe-outline" label="Country" value={profile.country} />
-        <DashboardRow icon="pin-outline" label="Pincode" value={profile.pincode} />
-        <DashboardRow icon="card-outline" label="Subscription Plan" value="14-Day Free Trial" />
-      </View>
-
-      {/* PINNED PROJECTS SECTION */}
-      <View style={[styles.sectionHeader, { marginTop: 12 }]}>
-        <Text style={styles.sectionLabel}>Pinned Projects</Text>
-        <TouchableOpacity onPress={() => navigation.navigate('Projects')}>
-          <Text style={styles.viewAllText}>View All</Text>
+      {/* 5. PROJECT REGISTER TABLE */}
+      <View style={styles.sectionHeaderRow}>
+        <Text style={styles.sectionTitle}>Project register</Text>
+        <TouchableOpacity activeOpacity={0.7}>
+          <Feather name="sliders" size={16} color="#0F172A" />
         </TouchableOpacity>
       </View>
 
-      {pinnedProjects.length > 0 ? (
-        <View style={styles.pinnedProjectsContainer}>
-          {pinnedProjects.map(project => (
-            <TouchableOpacity
-              key={project.id}
-              style={styles.pinnedProjectCard}
-              onPress={() => navigation.navigate('Projects')}
-            >
-              <View style={styles.pinnedProjectHeader}>
-                <View style={styles.pinnedProjectIdBadge}>
-                  <Text style={styles.pinnedProjectIdText}>{project.id}</Text>
-                </View>
-                <View style={[styles.pinnedProjectStatusBadge, {
-                  backgroundColor: project.status === 'Active' ? '#ECFDF5' :
-                    project.status === 'Completed' ? '#EFF6FF' :
-                      project.status === 'Planning' ? '#FFFBEB' : '#FEF2F2'
-                }]}>
-                  <Text style={[styles.pinnedProjectStatusText, {
-                    color: project.status === 'Active' ? '#059669' :
-                      project.status === 'Completed' ? '#2563EB' :
-                        project.status === 'Planning' ? '#D97706' : '#DC2626'
-                  }]}>{project.status}</Text>
-                </View>
-              </View>
-              <Text style={styles.pinnedProjectName} numberOfLines={1}>{project.name}</Text>
-              <View style={styles.pinnedProjectFooter}>
-                <Feather name="map-pin" size={12} color="#64748B" />
-                <Text style={styles.pinnedProjectLocation} numberOfLines={1}>
-                  {project.location} {project.locationBlock ? `(${project.locationBlock})` : ''}
-                </Text>
-              </View>
-            </TouchableOpacity>
-          ))}
+      <View style={styles.cardNoPadding}>
+        {/* Table Column Headers */}
+        <View style={styles.tableHeaderRow}>
+          <Text style={[styles.tableColHeader, { flex: 2.2 }]}>PROJECT / SUPERVISOR</Text>
+          <Text style={[styles.tableColHeader, { flex: 0.8, textAlign: 'center' }]}>MOV.</Text>
+          <Text style={[styles.tableColHeader, { flex: 1, textAlign: 'right' }]}>DONE</Text>
         </View>
-      ) : (
-        <View style={styles.emptyPinnedState}>
-          <View style={styles.emptyPinnedIcon}>
-            <Feather name="paperclip" size={24} color="#94A3B8" />
-          </View>
-          <Text style={styles.emptyPinnedTitle}>No pinned projects</Text>
-          <Text style={styles.emptyPinnedSub}>Pin your most important projects from the Projects tab to see them here.</Text>
-          <TouchableOpacity
-            style={styles.emptyPinnedBtn}
-            onPress={() => navigation.navigate('Projects')}
-          >
-            <Text style={styles.emptyPinnedBtnText}>Go to Projects</Text>
-          </TouchableOpacity>
-        </View>
-      )}
 
-      {/* TRIAL BANNER */}
-      <LinearGradient colors={['#001538', '#000A1C']} style={styles.trialBanner}>
-        <View style={styles.trialContent}>
-          <View style={styles.shieldIcon}>
-            <Ionicons name="shield-checkmark-outline" size={32} color="#FFFFFF" />
+        {/* Table Rows */}
+        {registerItems.map((item, idx) => (
+          <TouchableOpacity
+            key={item.id}
+            activeOpacity={0.7}
+            onPress={() => navigation?.navigate('Project Management')}
+            style={[
+              styles.tableRow,
+              idx === registerItems.length - 1 && { borderBottomWidth: 0 }
+            ]}
+          >
+            <View style={{ flex: 2.2, paddingRight: 6 }}>
+              <Text style={styles.projectNameText} numberOfLines={1}>{item.name}</Text>
+              <Text style={styles.projectSupervisorText} numberOfLines={1}>{item.supervisor}</Text>
+            </View>
+
+            <View style={{ flex: 0.8, alignItems: 'center' }}>
+              <Text style={styles.movementNumberText}>{item.movements}</Text>
+            </View>
+
+            <View style={{ flex: 1, alignItems: 'flex-end' }}>
+              <Text style={[styles.progressNumberText, { color: item.statusColor }]}>
+                {item.progress}%
+              </Text>
+              {/* Progress mini underline bar */}
+              <View style={styles.progressTrack}>
+                <View
+                  style={[
+                    styles.progressFill,
+                    {
+                      width: `${item.progress}%`,
+                      backgroundColor: item.statusColor
+                    }
+                  ]}
+                />
+              </View>
+            </View>
+          </TouchableOpacity>
+        ))}
+      </View>
+
+      {/* 6. EQUIPMENT & SUPERVISORS ASSIGNED METRIC ROW */}
+      <View style={styles.dualCardRow}>
+        {/* Equipment Ready Card */}
+        <View style={[styles.card, { flex: 1, padding: 12 }]}>
+          <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6 }}>
+            <Text style={styles.largeStatNumber}>84</Text>
+            <Text style={styles.smallStatLabel}>Equipment ready</Text>
           </View>
-          <View style={styles.trialTexts}>
-            <Text style={styles.trialTitle}>14-Day Free Trial</Text>
-            <Text style={styles.trialSubtitle}>7 Days Remaining</Text>
+          <View style={[styles.progressTrack, { marginTop: 10 }]}>
+            <View style={[styles.progressFill, { width: '82%', backgroundColor: '#0284C7' }]} />
           </View>
-          <TouchableOpacity style={styles.upgradeBtn}>
-            <Text style={styles.upgradeBtnText}>Upgrade</Text>
-            <Ionicons name="arrow-forward" size={16} color="#001538" style={{ marginLeft: 4 }} />
+        </View>
+
+        {/* Supervisors Assigned Card */}
+        <View style={[styles.card, { flex: 1, padding: 12 }]}>
+          <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6 }}>
+            <Text style={styles.largeStatNumber}>16</Text>
+            <Text style={styles.smallStatLabel}>Supervisors assigned</Text>
+          </View>
+          <View style={[styles.progressTrack, { marginTop: 10 }]}>
+            <View style={[styles.progressFill, { width: '75%', backgroundColor: '#0F172A' }]} />
+          </View>
+        </View>
+      </View>
+
+      {/* 7. APPROVALS INBOX CARD */}
+      <View style={[styles.card, { marginTop: 12, marginBottom: 20 }]}>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+          <Text style={styles.approvalHeaderTitle}>Approvals</Text>
+          <TouchableOpacity
+            style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}
+            onPress={() => navigation?.navigate('Work Orders')}
+          >
+            <Text style={styles.pendingBadgeText}>12 pending</Text>
+            <Feather name="arrow-right" size={13} color="#0284C7" />
           </TouchableOpacity>
         </View>
-      </LinearGradient>
-    </ScrollView>
+
+        <Text style={styles.approvalSubWarning}>
+          4 priority decisions require your attention
+        </Text>
+
+        <View style={styles.approvalGridRow}>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.approvalBigNum}>07</Text>
+            <Text style={styles.approvalGridLabel}>Movement plans</Text>
+          </View>
+
+          <View style={styles.verticalDivider} />
+
+          <View style={{ flex: 1, paddingLeft: 8 }}>
+            <Text style={styles.approvalBigNum}>03</Text>
+            <Text style={styles.approvalGridLabel}>Equipment</Text>
+          </View>
+
+          <View style={styles.verticalDivider} />
+
+          <View style={{ flex: 1, paddingLeft: 8 }}>
+            <Text style={styles.approvalBigNum}>02</Text>
+            <Text style={styles.approvalGridLabel}>Stock transfers</Text>
+          </View>
+        </View>
+      </View>
+    </View>
   );
 }
 
-const DashboardRow = ({ icon, label, value }: { icon: string; label: string; value: string }) => (
-  <View style={styles.dashboardRow}>
-    <Ionicons name={icon as any} size={18} color="#1E3A8A" style={styles.dashboardRowIcon} />
-    <View style={styles.dashboardRowText}>
-      <Text style={styles.dashboardRowLabel}>{label}</Text>
-      <Text style={styles.dashboardRowValue}>{value}</Text>
-    </View>
-  </View>
-);
-
 const styles = StyleSheet.create({
   container: {
-    flex: 1,
+    paddingHorizontal: 16,
+    paddingTop: 8,
     backgroundColor: '#FFFFFF',
   },
-  content: {
-    padding: 16,
-    paddingBottom: 40,
-  },
-  welcomeCard: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 16,
-    padding: 18,
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    marginBottom: 20,
-  },
-  welcomeTitle: {
-    fontSize: 20,
-    fontWeight: '900',
-    color: '#0F172A',
-  },
-  welcomeSubtitle: {
-    fontSize: 12,
-    color: '#64748B',
-    marginTop: 4,
-    fontWeight: '600',
-  },
-  sectionLabel: {
-    fontSize: 11,
-    fontWeight: '800',
-    textTransform: 'uppercase',
-    letterSpacing: 1,
-    color: '#64748B',
-    marginBottom: 10,
-  },
-  sectionHeader: {
+  topBrandingRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 10,
+    marginBottom: 6,
   },
-  viewAllText: {
-    fontSize: 12,
+  brandTitle: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: '#0284C7',
+    letterSpacing: 1.2,
+  },
+  companyTitle: {
+    fontSize: 9.5,
     fontWeight: '700',
-    color: '#2563EB',
+    color: '#64748B',
+    letterSpacing: 0.8,
+  },
+  headerRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  mainTitle: {
+    fontSize: 24,
+    fontWeight: '800',
+    color: '#0F172A',
+    letterSpacing: -0.5,
+  },
+  subHeaderRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginTop: 4,
+    marginBottom: 12,
+  },
+  filterDropdownBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  filterDropdownText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#475569',
+  },
+  dateLabel: {
+    fontSize: 11,
+    color: '#64748B',
+    fontWeight: '500',
+  },
+  tabContainer: {
+    flexDirection: 'row',
+    borderBottomWidth: 1,
+    borderBottomColor: '#E2E8F0',
+    marginBottom: 14,
+  },
+  tabButton: {
+    paddingVertical: 8,
+    marginRight: 24,
+    borderBottomWidth: 2,
+    borderBottomColor: 'transparent',
+  },
+  tabButtonActive: {
+    borderBottomColor: '#0284C7',
+  },
+  tabText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#64748B',
+  },
+  tabTextActive: {
+    color: '#0284C7',
+    fontWeight: '700',
   },
   card: {
     backgroundColor: '#FFFFFF',
-    borderRadius: 16,
+    borderRadius: 12,
     borderWidth: 1,
     borderColor: '#E2E8F0',
-    paddingVertical: 8,
-    paddingHorizontal: 16,
-    marginBottom: 20,
-  },
-  dashboardRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: '#F1F5F9',
-  },
-  dashboardRowIcon: {
-    marginRight: 14,
-  },
-  dashboardRowText: {
-    flex: 1,
-  },
-  dashboardRowLabel: {
-    fontSize: 10,
-    fontWeight: '800',
-    textTransform: 'uppercase',
-    color: '#94A3B8',
-    letterSpacing: 0.5,
-  },
-  dashboardRowValue: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: '#334155',
-    marginTop: 2,
-  },
-  pinnedProjectsContainer: {
-    marginBottom: 20,
-  },
-  pinnedProjectCard: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    padding: 16,
+    padding: 14,
+    shadowColor: '#0F172A',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.04,
+    shadowRadius: 2,
+    elevation: 1,
     marginBottom: 12,
   },
-  pinnedProjectHeader: {
+  cardNoPadding: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    shadowColor: '#0F172A',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.04,
+    shadowRadius: 2,
+    elevation: 1,
+    marginBottom: 12,
+    overflow: 'hidden',
+  },
+  cardHeaderSmall: {
+    fontSize: 9.5,
+    fontWeight: '800',
+    color: '#64748B',
+    letterSpacing: 0.8,
+    marginBottom: 10,
+  },
+  healthContentRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  gaugeContainer: {
+    width: 86,
+    height: 86,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  gaugeRingOuter: {
+    width: 80,
+    height: 80,
+    borderRadius: 40,
+    borderWidth: 5,
+    borderColor: '#0284C7',
+    borderTopColor: '#E2E8F0',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  gaugeRingInner: {
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  gaugeValueText: {
+    fontSize: 15,
+    fontWeight: '800',
+    color: '#0F172A',
+  },
+  gaugeSubText: {
+    fontSize: 8.5,
+    color: '#64748B',
+    fontWeight: '600',
+    marginTop: -2,
+  },
+  metricBlock: {
+    justifyContent: 'center',
+    paddingLeft: 4,
+  },
+  metricPrimaryValue: {
+    fontSize: 24,
+    fontWeight: '800',
+    color: '#0F172A',
+    letterSpacing: -0.5,
+  },
+  metricPrimaryLabel: {
+    fontSize: 10,
+    color: '#64748B',
+    fontWeight: '600',
+    marginTop: 1,
+  },
+  metricSecondarySub: {
+    fontSize: 10,
+    color: '#94A3B8',
+    fontWeight: '500',
+    marginTop: 6,
+  },
+  sectionHeaderRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    marginBottom: 8,
+    marginTop: 4,
   },
-  pinnedProjectIdBadge: {
-    backgroundColor: '#EFF6FF',
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 6,
-  },
-  pinnedProjectIdText: {
-    fontSize: 10,
+  sectionTitle: {
+    fontSize: 15,
     fontWeight: '800',
-    color: '#2563EB',
+    color: '#0F172A',
   },
-  pinnedProjectStatusBadge: {
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 6,
-  },
-  pinnedProjectStatusText: {
-    fontSize: 10,
-    fontWeight: '800',
-  },
-  pinnedProjectName: {
-    fontSize: 14,
-    fontWeight: '900',
-    color: '#1E293B',
-    marginTop: 12,
-  },
-  pinnedProjectFooter: {
+  tableHeaderRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginTop: 8,
-  },
-  pinnedProjectLocation: {
-    fontSize: 12,
-    color: '#64748B',
-    fontWeight: '600',
-    marginLeft: 4,
-  },
-  emptyPinnedState: {
-    backgroundColor: '#F8FAFC',
-    borderRadius: 16,
-    borderWidth: 1,
-    borderStyle: 'dashed',
-    borderColor: '#CBD5E1',
-    padding: 24,
-    alignItems: 'center',
-    marginBottom: 20,
-  },
-  emptyPinnedIcon: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    backgroundColor: '#FFFFFF',
-    justifyContent: 'center',
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    marginBottom: 12,
-  },
-  emptyPinnedTitle: {
-    fontSize: 14,
-    fontWeight: '800',
-    color: '#334155',
-    marginBottom: 4,
-  },
-  emptyPinnedSub: {
-    fontSize: 12,
-    color: '#64748B',
-    textAlign: 'center',
-    marginBottom: 16,
-    paddingHorizontal: 10,
-  },
-  emptyPinnedBtn: {
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderRadius: 8,
-  },
-  emptyPinnedBtnText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#334155',
-  },
-  trialBanner: {
-    borderRadius: 16,
-    padding: 16,
-  },
-  trialContent: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  shieldIcon: {
-    marginRight: 12,
-  },
-  trialTexts: {
-    flex: 1,
-  },
-  trialTitle: {
-    fontSize: 14,
-    fontWeight: '900',
-    color: '#FFFFFF',
-  },
-  trialSubtitle: {
-    fontSize: 11,
-    color: '#CBD5E1',
-    marginTop: 2,
-    fontWeight: '600',
-  },
-  upgradeBtn: {
-    backgroundColor: '#FFFFFF',
     paddingHorizontal: 12,
     paddingVertical: 8,
-    borderRadius: 8,
+    backgroundColor: '#FFFFFF',
+    borderBottomWidth: 1,
+    borderBottomColor: '#E2E8F0',
+  },
+  tableColHeader: {
+    fontSize: 8.5,
+    fontWeight: '800',
+    color: '#64748B',
+    letterSpacing: 0.6,
+  },
+  tableRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderBottomWidth: 1,
+    borderBottomColor: '#F1F5F9',
   },
-  upgradeBtnText: {
+  projectNameText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#0F172A',
+  },
+  projectSupervisorText: {
+    fontSize: 10,
+    color: '#64748B',
+    marginTop: 1,
+  },
+  movementNumberText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#0F172A',
+  },
+  progressNumberText: {
     fontSize: 11,
-    fontWeight: '900',
-    color: '#001538',
+    fontWeight: '700',
+  },
+  progressTrack: {
+    width: '100%',
+    height: 3,
+    backgroundColor: '#E2E8F0',
+    borderRadius: 2,
+    marginTop: 4,
+    overflow: 'hidden',
+  },
+  progressFill: {
+    height: '100%',
+    borderRadius: 2,
+  },
+  dualCardRow: {
+    flexDirection: 'row',
+    gap: 10,
+    marginBottom: 4,
+  },
+  largeStatNumber: {
+    fontSize: 22,
+    fontWeight: '800',
+    color: '#0F172A',
+  },
+  smallStatLabel: {
+    fontSize: 10,
+    color: '#64748B',
+    fontWeight: '600',
+  },
+  approvalHeaderTitle: {
+    fontSize: 14,
+    fontWeight: '800',
+    color: '#0F172A',
+  },
+  pendingBadgeText: {
+    fontSize: 10.5,
+    fontWeight: '700',
+    color: '#0284C7',
+  },
+  approvalSubWarning: {
+    fontSize: 9.5,
+    color: '#991B1B',
+    fontWeight: '500',
+    marginTop: 3,
+    marginBottom: 10,
+  },
+  approvalGridRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderTopWidth: 1,
+    borderTopColor: '#F1F5F9',
+    paddingTop: 8,
+  },
+  approvalBigNum: {
+    fontSize: 18,
+    fontWeight: '800',
+    color: '#0F172A',
+  },
+  approvalGridLabel: {
+    fontSize: 9.5,
+    color: '#64748B',
+    fontWeight: '500',
+    marginTop: 1,
+  },
+  verticalDivider: {
+    width: 1,
+    height: 30,
+    backgroundColor: '#F1F5F9',
+    marginHorizontal: 8,
   },
 });

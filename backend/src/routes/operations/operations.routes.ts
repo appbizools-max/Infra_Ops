@@ -74,10 +74,21 @@ router.get('/api/tenant/operations', async (req, res) => {
         o.created_by as "createdBy",
         o.created_at as "createdAt",
         o.updated_at as "updatedAt",
+        c.corridor_code as "corridorCodeFull",
+        COALESCE(c.origin_supervisor, o.overall_supervisor_name) as "originSupervisor",
+        c.origin_supervisor_phone as "originSupervisorPhone",
+        c.destination_supervisor as "destinationSupervisor",
+        c.destination_supervisor_phone as "destinationSupervisorPhone",
+        c.stops_data as "stopsData",
+        c.total_distance_km as "totalDistanceKm",
+        c.estimated_cycle_time_hours as "estimatedCycleTimeHours",
+        c.project_head as "projectHead",
+        c.site_manager as "siteManager",
         (SELECT COUNT(*)::INTEGER FROM tenant_operation_trips t WHERE t.operation_id = o.id) as "totalTripsCount",
         (SELECT COUNT(*)::INTEGER FROM tenant_operation_trips t WHERE t.operation_id = o.id AND t.current_stage IN ('LOADED', 'IN_TRANSIT', 'WEIGHBRIDGE_IN', 'UNLOADING')) as "activeVehiclesCount",
         (SELECT COUNT(*)::INTEGER FROM tenant_operation_stockyards sy WHERE sy.operation_id = o.id) as "stockyardsCount"
       FROM tenant_operations o
+      LEFT JOIN tenant_operations_corridors c ON o.corridor_id = c.id
       WHERE o.tenant_id = $1 ${filterClauses}
       ORDER BY 
         CASE WHEN LOWER(o.status) IN ('running', 'active') THEN 1 ELSE 2 END,
@@ -224,8 +235,32 @@ router.get('/api/tenant/operations/:id', async (req, res) => {
       ORDER BY cr.created_at DESC
     `, [id]);
 
+    // Fetch Corridor Blueprint details if linked
+    let corridorDetails = null;
+    if (operation.corridorId) {
+      const cRes = await pool.query(`
+        SELECT 
+          c.id,
+          c.corridor_code as "corridorCode",
+          c.name,
+          c.origin_supervisor as "originSupervisor",
+          c.origin_supervisor_phone as "originSupervisorPhone",
+          c.destination_supervisor as "destinationSupervisor",
+          c.destination_supervisor_phone as "destinationSupervisorPhone",
+          c.stops_data as "stopsData",
+          c.total_distance_km as "totalDistanceKm",
+          c.estimated_cycle_time_hours as "estimatedCycleTimeHours",
+          c.project_head as "projectHead",
+          c.site_manager as "siteManager"
+        FROM tenant_operations_corridors c
+        WHERE c.id = $1
+      `, [operation.corridorId]);
+      if (cRes.rows.length > 0) corridorDetails = cRes.rows[0];
+    }
+
     res.json({
       ...operation,
+      corridor: corridorDetails,
       stockyards: syRes.rows,
       trips: tripsRes.rows,
       changeRequests: crRes.rows
@@ -259,6 +294,17 @@ router.post('/api/tenant/operations', async (req, res) => {
     let finalOpCode = (opCode || '').trim().toUpperCase();
     if (!finalOpCode) {
       finalOpCode = `OP-${Math.floor(1000 + Math.random() * 9000)}`;
+    }
+
+    // Enforce "once created, cannot create again" rule per project
+    const existingOp = await client.query(
+      'SELECT id, name, op_code FROM tenant_operations WHERE tenant_id = $1 AND project_id = $2 AND LOWER(status) NOT IN (\'completed\', \'archived\') LIMIT 1',
+      [tenantId, projectId]
+    );
+    if (existingOp.rows.length > 0) {
+      return res.status(400).json({
+        error: `An active operation ("${existingOp.rows[0].op_code} - ${existingOp.rows[0].name}") already exists for this project. Once created, duplicate operations cannot be created for the same project.`
+      });
     }
 
     await client.query('BEGIN');
@@ -735,64 +781,95 @@ router.get('/api/tenant/operations-resources', async (req, res) => {
     const tenantId = await resolveTenantId(req);
 
     // 1. Projects
-    const projectsRes = await pool.query(`
-      SELECT id, name as "projectName", code as "projectCode", status
-      FROM tenant_projects
-      WHERE tenant_id = $1
-      ORDER BY name ASC
-    `, [tenantId]);
+    let projects: any[] = [];
+    try {
+      const projectsRes = await pool.query(`
+        SELECT id, name as "projectName", project_id as "projectCode", status
+        FROM tenant_projects
+        WHERE tenant_id = $1
+        ORDER BY name ASC
+      `, [tenantId]);
+      projects = projectsRes.rows;
+    } catch (e: any) {
+      console.warn('Projects fetch warning in operations-resources:', e.message);
+    }
 
     // 2. Stockyards
-    const stockyardsRes = await pool.query(`
-      SELECT 
-        y.id,
-        y.yard_name as "yardName",
-        y.yard_code as "yardCode",
-        y.location,
-        y.supervisor_name as "supervisorName",
-        y.supervisor_phone as "supervisorPhone",
-        y.weighbridge_installed as "weighbridgeInstalled"
-      FROM tenant_stockyards y
-      WHERE y.tenant_id = $1
-      ORDER BY y.yard_name ASC
-    `, [tenantId]);
+    let stockyards: any[] = [];
+    try {
+      const stockyardsRes = await pool.query(`
+        SELECT 
+          y.id,
+          y.yard_name as "yardName",
+          y.yard_code as "yardCode",
+          y.location,
+          y.supervisor_name as "supervisorName",
+          y.supervisor_phone as "supervisorPhone",
+          COALESCE(y.weighbridge_installed, true) as "weighbridgeInstalled"
+        FROM tenant_stockyards y
+        WHERE y.tenant_id = $1
+        ORDER BY y.yard_name ASC
+      `, [tenantId]);
+      stockyards = stockyardsRes.rows;
+    } catch (e: any) {
+      console.warn('Stockyards fetch warning in operations-resources:', e.message);
+    }
 
     // 3. Stock points / Racks for each yard
-    const stockPointsRes = await pool.query(`
-      SELECT 
-        id,
-        stockyard_id as "stockyardId",
-        rack_code as "rackCode",
-        rack_name as "rackName",
-        material_type as "materialType",
-        current_tonnage as "currentTonnage"
-      FROM tenant_stockyard_racks
-      WHERE tenant_id = $1
-      ORDER BY rack_name ASC
-    `, [tenantId]);
+    let stockPoints: any[] = [];
+    try {
+      const stockPointsRes = await pool.query(`
+        SELECT 
+          id,
+          stockyard_id as "stockyardId",
+          rack_code as "rackCode",
+          rack_name as "rackName",
+          COALESCE(location_type, 'Rack') as "materialType",
+          COALESCE(capacity_tons, 0) as "currentTonnage"
+        FROM tenant_stockyard_racks
+        WHERE tenant_id = $1
+        ORDER BY rack_name ASC
+      `, [tenantId]);
+      stockPoints = stockPointsRes.rows;
+    } catch (e: any) {
+      console.warn('Stockpoints fetch warning in operations-resources:', e.message);
+    }
 
     // 4. Corridors
-    const corridorsRes = await pool.query(`
-      SELECT id, corridor_code as "corridorCode", name, origin_summary as "originSummary", destination_summary as "destinationSummary"
-      FROM tenant_operations_corridors
-      WHERE tenant_id = $1
-      ORDER BY name ASC
-    `, [tenantId]);
+    let corridors: any[] = [];
+    try {
+      const corridorsRes = await pool.query(`
+        SELECT id, corridor_code as "corridorCode", name, origin_summary as "originSummary", destination_summary as "destinationSummary"
+        FROM tenant_operations_corridors
+        WHERE tenant_id = $1
+        ORDER BY name ASC
+      `, [tenantId]);
+      corridors = corridorsRes.rows;
+    } catch (e: any) {
+      console.warn('Corridors fetch warning in operations-resources:', e.message);
+    }
 
     // 5. Company Vehicles (Trucks & Fleets)
-    const vehiclesRes = await pool.query(`
-      SELECT 
-        v.id,
-        v.registration_number as "registrationNumber",
-        v.vehicle_type as "vehicleType",
-        v.driver_name as "driverName",
-        v.driver_phone as "driverPhone",
-        v.capacity_tons as "capacityTons",
-        v.status
-      FROM tenant_vehicles v
-      WHERE v.tenant_id = $1 AND LOWER(v.status) != 'inactive'
-      ORDER BY v.registration_number ASC
-    `, [tenantId]);
+    let vehicles: any[] = [];
+    try {
+      const vehiclesRes = await pool.query(`
+        SELECT 
+          v.id,
+          COALESCE(NULLIF(v.registration_number, ''), v.vehicle_number) as "registrationNumber",
+          v.vehicle_number as "vehicleNumber",
+          v.vehicle_type as "vehicleType",
+          v.assigned_driver_name as "driverName",
+          v.assigned_driver_phone as "driverPhone",
+          COALESCE(v.ton_capacity, 0) as "capacityTons",
+          v.status
+        FROM tenant_vehicles v
+        WHERE v.tenant_id::text = $1::text AND LOWER(COALESCE(v.status, 'active')) != 'inactive'
+        ORDER BY v.id ASC
+      `, [tenantId]);
+      vehicles = vehiclesRes.rows;
+    } catch (e: any) {
+      console.warn('Vehicles fetch warning in operations-resources:', e.message);
+    }
 
     // 6. Heavy Machinery (Excavators, Loaders, Cranes)
     let machinery: any[] = [];
@@ -809,28 +886,34 @@ router.get('/api/tenant/operations-resources', async (req, res) => {
         const heRes = await pool.query(`
           SELECT id, equipment_number as "machineCode", equipment_type as "category", make || ' ' || model as "machineName", assigned_operator_name as "operatorName"
           FROM tenant_heavy_equipment
-          WHERE tenant_id = $1
+          WHERE tenant_id::text = $1::text
         `, [tenantId]);
         machinery = heRes.rows;
       } catch (_) { }
     }
 
     // 7. Supervisors / Team Members
-    const supervisorsRes = await pool.query(`
-      SELECT id, name, designation, department, mobile, email, firebase_uid as "firebaseUid"
-      FROM tenant_users
-      WHERE tenant_id = $1
-      ORDER BY name ASC
-    `, [tenantId]);
+    let supervisors: any[] = [];
+    try {
+      const supervisorsRes = await pool.query(`
+        SELECT id, name, role as designation, department, mobile, email, firebase_uid as "firebaseUid"
+        FROM tenant_users
+        WHERE tenant_id = $1
+        ORDER BY name ASC
+      `, [tenantId]);
+      supervisors = supervisorsRes.rows;
+    } catch (e: any) {
+      console.warn('Supervisors fetch warning in operations-resources:', e.message);
+    }
 
     res.json({
-      projects: projectsRes.rows,
-      stockyards: stockyardsRes.rows,
-      stockPoints: stockPointsRes.rows,
-      corridors: corridorsRes.rows,
-      vehicles: vehiclesRes.rows,
+      projects,
+      stockyards,
+      stockPoints,
+      corridors,
+      vehicles,
       machinery,
-      supervisors: supervisorsRes.rows
+      supervisors
     });
   } catch (err: any) {
     console.error('[GET operations-resources] Error:', err);

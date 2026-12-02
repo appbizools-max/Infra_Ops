@@ -150,15 +150,15 @@ export default function WorkOrdersPage() {
     selectedTransportModes: ['Road'] as string[],
     isLossApplicable: false,
     allowedLossPercent: 0,
-    rateType: 'Per Ton',
+    rateType: '',
     customRateType: '',
     ratePerUnit: 0,
-    paymentTerms: 'Net 30 Days',
+    paymentTerms: '',
     customPaymentTerms: '',
-    commodity: 'Coal',
+    commodity: '',
     customCommodity: '',
     contractQuantity: '',
-    contractQuantityUnit: 'Tons',
+    contractQuantityUnit: '',
     customQuantityUnit: '',
     divisionName: '',
     selectedDivisions: [] as string[],
@@ -396,20 +396,20 @@ export default function WorkOrdersPage() {
       selectedTransportModes: ['Road'],
       isLossApplicable: false,
       allowedLossPercent: 0,
-      rateType: 'Per Ton',
+      rateType: '',
       customRateType: '',
       ratePerUnit: 0,
-      paymentTerms: 'Net 30 Days',
+      paymentTerms: '',
       customPaymentTerms: '',
-      commodity: 'Coal',
+      commodity: '',
       customCommodity: '',
       contractQuantity: '',
-      contractQuantityUnit: 'Tons',
+      contractQuantityUnit: '',
       customQuantityUnit: '',
       divisionName: '',
       selectedDivisions: [],
       status: 'Pending',
-      startDate: new Date().toISOString().split('T')[0],
+      startDate: '',
       endDate: '',
       estimatedCost: 0,
       notes: ''
@@ -553,9 +553,9 @@ export default function WorkOrdersPage() {
       rateType: finalRateType || 'Per Ton',
       ratePerUnit: Number(formData.ratePerUnit) || 0,
       paymentTerms: finalPaymentTerms || 'Net 30 Days',
-      commodity: finalCommodity,
+      commodity: finalCommodity || 'General Cargo',
       contractQuantity: formData.contractQuantity,
-      contractQuantityUnit: finalUnit,
+      contractQuantityUnit: finalUnit || 'Metric Tons',
       divisionName: formData.divisionName,
       status: formData.status,
       startDate: formData.startDate,
@@ -721,6 +721,20 @@ export default function WorkOrdersPage() {
     }
   };
 
+  // Counts & Statistics
+  const counts = useMemo(() => {
+    return {
+      all: orders.length,
+      inProgress: orders.filter(o => o.status === 'Active' || o.status === 'In Progress' || o.status === 'Pending').length,
+      pending: orders.filter(o => o.status === 'Pending').length,
+      completed: orders.filter(o => o.status === 'Completed').length,
+    };
+  }, [orders]);
+
+  const totalValuation = useMemo(() => {
+    return orders.reduce((sum, o) => sum + (Number(o.estimatedCost) || 0), 0);
+  }, [orders]);
+
   // Filtered Orders
   const filteredOrders = useMemo(() => {
     return orders.filter(order => {
@@ -741,31 +755,38 @@ export default function WorkOrdersPage() {
       }
 
       if (statusFilter !== 'All') {
-        const isCreated = Boolean(order.projectId) || (order.status as string) === 'Created';
-        if (statusFilter === 'Created' && !isCreated) return false;
-        if (statusFilter === 'Pending' && isCreated) return false;
+        if (statusFilter === 'Active') {
+          if (order.status === 'Completed' || order.status === 'Cancelled') return false;
+        } else if (statusFilter === 'Completed') {
+          if (order.status !== 'Completed') return false;
+        }
       }
 
       return true;
     });
   }, [orders, searchQuery, statusFilter]);
 
-  // Status Badge Styling: Only Created (when project exists) or Pending
+  // Status Badge Styling
   const getStatusBadge = (orderOrStatus: any) => {
-    const isCreated = typeof orderOrStatus === 'object' && orderOrStatus !== null
-      ? Boolean(orderOrStatus.projectId || orderOrStatus.status === 'Created')
-      : orderOrStatus === 'Created';
+    const status = typeof orderOrStatus === 'object' && orderOrStatus !== null ? orderOrStatus.status : orderOrStatus;
+    const isCompleted = status === 'Completed';
 
-    if (isCreated) {
+    if (isCompleted) {
       return (
-        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200/60">
-          <CheckCircle2 size={12} className="text-emerald-600" /> Created
+        <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-[11px] font-semibold bg-blue-50 text-blue-700 border border-blue-200/80">
+          <CheckCircle2 size={11} className="text-blue-600 shrink-0" />
+          Completed
         </span>
       );
     }
+
     return (
-      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-bold bg-amber-50 text-amber-700 border border-amber-200/60">
-        <Clock size={12} className="text-amber-600" /> Pending
+      <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-[11px] font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200/80">
+        <span className="relative flex h-1.5 w-1.5">
+          <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+          <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-emerald-600"></span>
+        </span>
+        Active
       </span>
     );
   };
@@ -802,59 +823,38 @@ export default function WorkOrdersPage() {
           </div>
         )}
 
-        {/* Top Header Bar (Slim, Compact & Static) */}
-        <div className="bg-white rounded-2xl border border-slate-200 shadow-xs px-4 py-3 sm:px-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 max-w-5xl mx-auto w-full">
-          <div className="flex items-center gap-3">
-            <button
-              type="button"
-              onClick={() => {
-                setIsCreateModalOpen(false);
-                resetForm();
-              }}
-              className="flex items-center gap-1.5 text-xs font-bold text-slate-600 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 px-3 py-1.5 rounded-lg transition-colors cursor-pointer shrink-0"
-            >
-              <ArrowLeft size={14} />
-              <span>Back</span>
-            </button>
-            <div className="h-4 w-px bg-slate-200 hidden sm:block" />
-            <div className="flex items-center gap-2">
-              <h1 className="text-sm sm:text-base font-bold text-slate-900 tracking-tight">
+        {/* Header Card with Back Button (Matching Add Team Member) */}
+        <div className="bg-white rounded-2xl p-6 shadow-sm border border-slate-200 text-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <div className="flex items-center gap-2.5">
+              <h2 className="text-2xl font-black tracking-tight text-slate-800">
                 {editingOrder ? `Edit Work Order (${editingOrder.orderNumber})` : 'Create New Work Order'}
-              </h1>
+              </h2>
               {editingOrder && (
-                <span className="font-mono text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                <span className="font-mono text-xs font-bold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
                   {editingOrder.status}
                 </span>
               )}
             </div>
+            <p className="text-slate-500 text-sm mt-0.5">
+              Define contract scope, worksite logistics, rates, and operational specifications.
+            </p>
           </div>
-
-          <div className="flex items-center gap-2 self-end sm:self-auto shrink-0">
-            <button
-              type="button"
-              onClick={() => {
-                setIsCreateModalOpen(false);
-                resetForm();
-              }}
-              className="px-3.5 py-1.5 rounded-lg border border-slate-200 text-slate-600 font-bold text-xs hover:bg-slate-100 transition-colors cursor-pointer"
-            >
-              Cancel
-            </button>
-            <button
-              type="button"
-              onClick={handleSubmit}
-              disabled={saving}
-              className="px-4 py-1.5 rounded-lg bg-[#0F172A] hover:bg-slate-800 text-white font-bold text-xs shadow-xs hover:shadow transition-all flex items-center gap-1.5 cursor-pointer active:scale-98"
-            >
-              {saving && <div className="h-3 w-3 border-2 border-white border-t-transparent rounded-full animate-spin" />}
-              <Check size={13} className="text-[#46B351]" />
-              <span>{editingOrder ? 'Update' : 'Save & Create'}</span>
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={() => {
+              setIsCreateModalOpen(false);
+              resetForm();
+            }}
+            className="px-3.5 py-2 bg-slate-100 text-slate-700 hover:bg-slate-200 hover:text-slate-900 rounded-xl transition-all flex items-center gap-1.5 font-black text-xs uppercase tracking-wider border border-slate-200 shadow-2xs cursor-pointer shrink-0"
+          >
+            <ArrowLeft size={16} className="text-slate-600" />
+            <span>Back to Work Orders</span>
+          </button>
         </div>
 
-        {/* Full-Screen Form (Side-by-Side Compact Text Fields Inside Sections) */}
-        <form onSubmit={handleSubmit} className="space-y-6 max-w-5xl mx-auto w-full">
+        {/* Full-Screen Form (Matching Add Team Member Layout) */}
+        <form onSubmit={handleSubmit} className="space-y-6">
 
           {/* Section 1: Basic Information */}
           <div className="bg-white rounded-3xl border border-slate-200 shadow-sm p-6 sm:p-7 space-y-5">
@@ -1120,12 +1120,10 @@ export default function WorkOrdersPage() {
                   </span>
                 </div>
 
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   {[
                     { id: 'Road', label: 'Road Transit', sub: 'Trucks / Trailers', icon: Truck },
-                    { id: 'Rail', label: 'Rail Transit', sub: 'Rakes / Freight Trains', icon: Train },
-                    { id: 'Ship', label: 'Ship / Water', sub: 'Barges / Coastal Vessel', icon: Ship },
-                    { id: 'Air', label: 'Air Cargo', sub: 'Airfreight Charter', icon: Plane }
+                    { id: 'Rail', label: 'Rail Transit', sub: 'Rakes / Freight Trains', icon: Train }
                   ].map(({ id, label, sub, icon: ModeIcon }) => {
                     const isSelected = formData.selectedTransportModes.includes(id);
                     return (
@@ -1176,6 +1174,7 @@ export default function WorkOrdersPage() {
                   onChange={e => setFormData(prev => ({ ...prev, commodity: e.target.value }))}
                   className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:outline-none focus:border-[#46B351] font-semibold text-xs text-slate-800"
                 >
+                  <option value="">Select commodity...</option>
                   <option>Coal</option>
                   <option>Iron Ore</option>
                   <option>Sand</option>
@@ -1188,7 +1187,7 @@ export default function WorkOrdersPage() {
                   <option>Bauxite</option>
                   <option>General Cargo</option>
                   <option>Civil Materials</option>
-                  <option value="Add New">Add Custom Commodity...</option>
+                  <option value="Add New">+ Add Custom Commodity...</option>
                 </select>
               </div>
 
@@ -1203,6 +1202,7 @@ export default function WorkOrdersPage() {
                   onChange={e => handleRateTypeChange(e.target.value)}
                   className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:outline-none focus:border-[#46B351] font-semibold text-xs text-slate-800"
                 >
+                  <option value="">Select rate basis...</option>
                   <option>Per Metric Ton</option>
                   <option>Per Ton</option>
                   <option>Per Trip</option>
@@ -1213,7 +1213,7 @@ export default function WorkOrdersPage() {
                   <option>Per Bag</option>
                   <option>Per Piece</option>
                   <option>Per KL</option>
-                  <option value="Add Custom">Custom Rate Type...</option>
+                  <option value="Add Custom">+ Custom Rate Type...</option>
                 </select>
               </div>
 
@@ -1248,13 +1248,13 @@ export default function WorkOrdersPage() {
               {/* Row 2: Contract Quantity (Left) */}
               <div>
                 <label className="block font-bold text-slate-700 text-xs mb-1.5">
-                  Contract Quantity ({getUnitShortLabel(formData.contractQuantityUnit)})
+                  Contract Quantity {formData.contractQuantityUnit ? `(${getUnitShortLabel(formData.contractQuantityUnit)})` : ''}
                 </label>
                 <input
                   type="text"
                   value={formData.contractQuantity}
                   onChange={e => handleContractQuantityChange(e.target.value)}
-                  placeholder={`e.g. 50,000 ${getUnitShortLabel(formData.contractQuantityUnit)}`}
+                  placeholder="e.g. 15,000"
                   className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:outline-none focus:border-[#46B351] font-semibold text-xs text-slate-800"
                 />
               </div>
@@ -1273,6 +1273,7 @@ export default function WorkOrdersPage() {
                   onChange={e => handleQuantityUnitChange(e.target.value)}
                   className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-blue-200 focus:outline-none focus:border-[#46B351] font-semibold text-xs text-slate-800"
                 >
+                  <option value="">Select quantity unit...</option>
                   <option>Metric Tons</option>
                   <option>Tons</option>
                   <option>Trips</option>
@@ -1283,7 +1284,7 @@ export default function WorkOrdersPage() {
                   <option>Bags</option>
                   <option>Pieces</option>
                   <option>KL (Kilo Liters)</option>
-                  <option value="Add New">Add Custom Unit...</option>
+                  <option value="Add New">+ Add Custom Unit...</option>
                 </select>
               </div>
 
@@ -1305,7 +1306,7 @@ export default function WorkOrdersPage() {
               <div>
                 <div className="flex items-center justify-between mb-1.5">
                   <label className="block font-bold text-slate-700 text-xs">
-                    Rate / Unit (₹ / {getUnitShortLabel(formData.contractQuantityUnit)})
+                    Rate / Unit (₹ {formData.contractQuantityUnit ? `/ ${getUnitShortLabel(formData.contractQuantityUnit)}` : ''})
                   </label>
                   <span className="text-[10px] text-slate-400">Base billing rate</span>
                 </div>
@@ -1316,7 +1317,7 @@ export default function WorkOrdersPage() {
                     step="0.01"
                     value={formData.ratePerUnit || ''}
                     onChange={e => handleRatePerUnitChange(parseFloat(e.target.value) || 0)}
-                    placeholder="0.00"
+                    placeholder="e.g. 450"
                     className="w-full px-3.5 py-2.5 pl-8 rounded-xl bg-slate-50 border border-slate-200 focus:outline-none focus:border-[#46B351] font-black text-sm text-slate-900"
                   />
                   <IndianRupee size={13} className="absolute left-2.5 top-3.5 text-slate-400 pointer-events-none" />
@@ -1356,6 +1357,27 @@ export default function WorkOrdersPage() {
                 </div>
               </div>
 
+              {/* Auto Calculated Contract Valuation Card */}
+              <div className="md:col-span-2 bg-emerald-50/70 border border-emerald-200/80 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                  <span className="text-[11px] font-black tracking-wider uppercase text-emerald-800 flex items-center gap-1.5">
+                    <Calculator size={14} className="text-[#00705a]" />
+                    ESTIMATED CONTRACT VALUATION
+                  </span>
+                  <p className="text-xs text-emerald-700 font-medium mt-0.5">
+                    Auto-computed: {formData.contractQuantity || 0} {getUnitShortLabel(formData.contractQuantityUnit)} × ₹{formData.ratePerUnit || 0}
+                  </p>
+                </div>
+                <div className="text-left sm:text-right">
+                  <span className="text-2xl font-black text-[#00705a]">
+                    ₹{(
+                      (parseFloat(String(formData.contractQuantity).replace(/,/g, '')) || 0) *
+                      (Number(formData.ratePerUnit) || 0)
+                    ).toLocaleString('en-IN')}
+                  </span>
+                </div>
+              </div>
+
               {/* Row 4: Payment Terms (Full Width) */}
               <div className="md:col-span-2">
                 <label className="block font-bold text-slate-700 text-xs mb-1.5">Payment Terms</label>
@@ -1364,6 +1386,7 @@ export default function WorkOrdersPage() {
                   onChange={e => setFormData(prev => ({ ...prev, paymentTerms: e.target.value }))}
                   className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:outline-none focus:border-[#46B351] font-semibold text-xs text-slate-800"
                 >
+                  <option value="">Select payment terms...</option>
                   <option>Net 15 Days</option>
                   <option>Net 30 Days</option>
                   <option>Net 45 Days</option>
@@ -1371,7 +1394,7 @@ export default function WorkOrdersPage() {
                   <option>100% on Billing</option>
                   <option>20% Advance, 80% on Delivery</option>
                   <option>30% Advance, 70% on Completion</option>
-                  <option value="Custom">Custom Terms...</option>
+                  <option value="Custom">+ Custom Terms...</option>
                 </select>
               </div>
 
@@ -1569,27 +1592,29 @@ export default function WorkOrdersPage() {
             </div>
           </div>
 
-          {/* Form Actions (Directly in-page, completely non-floating) */}
-          <div className="pt-2 pb-6 flex items-center justify-end gap-3">
+          {/* Footer Card - Clean Enterprise Action Bar (Matching Add Team Member) */}
+          <div className="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-4">
             <button
               type="button"
               onClick={() => {
                 setIsCreateModalOpen(false);
                 resetForm();
               }}
-              className="px-5 py-2.5 rounded-xl border border-slate-200 bg-white text-slate-600 font-bold text-xs hover:bg-slate-100 transition-colors cursor-pointer"
+              className="px-4 py-2.5 font-bold text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-xl transition-colors border border-slate-200 cursor-pointer text-xs uppercase tracking-wider"
             >
-              Cancel
+              Discard & Cancel
             </button>
-            <button
-              type="submit"
-              disabled={saving}
-              className="px-6 py-2.5 rounded-xl bg-[#0F172A] hover:bg-slate-800 text-white font-bold text-xs shadow-sm hover:shadow transition-all flex items-center gap-2 cursor-pointer active:scale-98"
-            >
-              {saving && <div className="h-3.5 w-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />}
-              <Check size={14} className="text-[#46B351]" />
-              <span>{editingOrder ? 'Update Work Order' : 'Save & Create Work Order'}</span>
-            </button>
+            <div className="flex items-center gap-3">
+              <button
+                type="submit"
+                disabled={saving}
+                className="px-6 py-2.5 bg-[#001538] hover:bg-[#001538]/90 text-white font-black uppercase tracking-wider rounded-xl transition-all shadow-sm hover:shadow flex items-center gap-2 cursor-pointer text-xs"
+              >
+                {saving && <div className="h-3.5 w-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />}
+                <Check size={14} className="text-[#46B351]" />
+                <span>{editingOrder ? 'Update Work Order' : 'Save & Create Work Order'}</span>
+              </button>
+            </div>
           </div>
         </form>
       </div>
@@ -1628,36 +1653,30 @@ export default function WorkOrdersPage() {
           </div>
         )}
 
-        {/* Top Header Bar (Slim & Compact) */}
-        <div className="bg-white rounded-2xl border border-slate-200 shadow-xs px-4 py-3 sm:px-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 max-w-5xl mx-auto w-full">
-          <div className="flex items-center gap-3">
-            <button
-              type="button"
-              onClick={() => setViewingOrder(null)}
-              className="flex items-center gap-1.5 text-xs font-bold text-slate-600 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 px-3 py-1.5 rounded-lg transition-colors cursor-pointer shrink-0"
-            >
-              <ArrowLeft size={14} />
-              <span>Back</span>
-            </button>
-            <div className="h-4 w-px bg-slate-200 hidden sm:block" />
-            <div className="flex items-center gap-2">
-              <span className="font-mono text-xs font-black text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-md">
+        {/* Header Card with Back Button (Matching Add Team Member) */}
+        <div className="bg-white rounded-2xl p-6 shadow-sm border border-slate-200 text-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <div className="flex items-center gap-2.5 flex-wrap">
+              <span className="font-mono text-xs font-black text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-md">
                 {viewingOrder.orderNumber}
               </span>
-              <h1 className="text-sm sm:text-base font-bold text-slate-900 tracking-tight truncate max-w-sm sm:max-w-md">
+              <h2 className="text-2xl font-black tracking-tight text-slate-800">
                 {viewingOrder.title}
-              </h1>
+              </h2>
               {getStatusBadge(viewingOrder)}
             </div>
+            <p className="text-slate-500 text-sm mt-0.5">
+              Work order specifications, contract parameters, and logistics breakdown.
+            </p>
           </div>
 
-          <div className="flex items-center gap-2 self-end sm:self-auto shrink-0">
+          <div className="flex items-center gap-2.5 flex-wrap">
             {viewingOrder.projectId ? (
               <Link
                 to={`/tenant/project-management/${viewingOrder.projectId}`}
-                className="inline-flex items-center gap-1.5 text-xs font-bold text-blue-700 bg-blue-50 hover:bg-blue-100 border border-blue-200 px-3 py-1.5 rounded-lg transition-colors"
+                className="inline-flex items-center gap-1.5 text-xs font-bold text-blue-700 bg-blue-50 hover:bg-blue-100 border border-blue-200 px-3.5 py-2 rounded-xl transition-colors"
               >
-                <Briefcase size={13} /> Project ({viewingOrder.projectId})
+                <Briefcase size={14} /> Project ({viewingOrder.projectId})
               </Link>
             ) : (
               <button
@@ -1666,9 +1685,9 @@ export default function WorkOrdersPage() {
                   const toConvert = viewingOrder;
                   handleOpenProjectConversionModal(toConvert);
                 }}
-                className="inline-flex items-center gap-1.5 text-xs font-bold text-white bg-[#0F172A] hover:bg-slate-800 px-3.5 py-1.5 rounded-lg shadow-xs transition-all cursor-pointer"
+                className="inline-flex items-center gap-1.5 text-xs font-bold text-white bg-[#0F172A] hover:bg-slate-800 px-4 py-2 rounded-xl shadow-xs transition-all cursor-pointer"
               >
-                <FolderPlus size={13} className="text-[#46B351]" /> Create Project
+                <FolderPlus size={14} className="text-[#46B351]" /> Create Project
               </button>
             )}
 
@@ -1679,15 +1698,24 @@ export default function WorkOrdersPage() {
                 setViewingOrder(null);
                 handleOpenEdit(toEdit);
               }}
-              className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 border border-slate-200 px-3 py-1.5 rounded-lg transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 border border-slate-200 px-3.5 py-2 rounded-xl transition-colors cursor-pointer"
             >
-              <Edit2 size={12} className="text-[#46B351]" /> Edit
+              <Edit2 size={13} className="text-[#46B351]" /> Edit
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setViewingOrder(null)}
+              className="px-3.5 py-2 bg-slate-100 text-slate-700 hover:bg-slate-200 hover:text-slate-900 rounded-xl transition-all flex items-center gap-1.5 font-black text-xs uppercase tracking-wider border border-slate-200 shadow-2xs cursor-pointer"
+            >
+              <ArrowLeft size={16} className="text-slate-600" />
+              <span>Back to Directory</span>
             </button>
           </div>
         </div>
 
-        {/* Dossier Body Layout (One by One Below - Balanced Width) */}
-        <div className="space-y-6 max-w-5xl mx-auto w-full">
+        {/* Dossier Body Layout - Full Width */}
+        <div className="space-y-6">
           
           {/* Section 1: Transit Route & Logistics Banner */}
           {(viewingOrder.loadingLocation || viewingOrder.unloadingLocation || viewingOrder.transportModes) && (
@@ -2005,29 +2033,100 @@ export default function WorkOrdersPage() {
       {/* ── Header ──────────────────────────────────────────────────────── */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200/80 pb-5">
         <div>
-          <div className="flex items-center gap-2.5">
-            <div className="h-10 w-10 rounded-xl bg-slate-900 text-white flex items-center justify-center shadow-md">
+          <div className="flex items-center gap-3">
+            <div className="h-11 w-11 rounded-2xl bg-slate-900 text-white flex items-center justify-center shadow-md">
               <ClipboardList size={22} className="text-[#46B351]" />
             </div>
             <div>
-              <h1 className="text-2xl font-black tracking-tight text-slate-900">Work Orders</h1>
-              <p className="text-xs text-slate-500 font-medium">Create work orders, assign division & worksites, and convert to projects with division project heads</p>
+              <div className="flex items-center gap-2">
+                <h1 className="text-2xl font-black tracking-tight text-slate-900">Work Orders</h1>
+                <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200">
+                  {orders.length} Contracts
+                </span>
+              </div>
+              <p className="text-xs text-slate-500 font-medium mt-0.5">
+                Centralized contract management, logistics corridor allocation, and automated project conversion
+              </p>
             </div>
           </div>
         </div>
 
         <button
           onClick={handleOpenCreate}
-          className="inline-flex items-center justify-center gap-2 bg-[#0F172A] hover:bg-slate-800 text-white font-bold text-xs uppercase tracking-wider px-4 py-2.5 rounded-xl shadow-sm transition-all hover:shadow-md active:scale-98"
+          className="inline-flex items-center justify-center gap-2 bg-[#0F172A] hover:bg-slate-800 text-white font-bold text-xs uppercase tracking-wider px-4 py-2.5 rounded-xl shadow-sm transition-all hover:shadow-md active:scale-98 cursor-pointer"
         >
           <Plus size={16} className="text-[#46B351]" />
           Create Work Order
         </button>
       </div>
 
+      {/* ── KPI Summary Statistics ────────────────────────────────────── */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs flex items-center justify-between">
+          <div>
+            <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Total Work Orders</p>
+            <p className="text-2xl font-black text-slate-900 mt-1">{counts.all}</p>
+            <p className="text-[10px] text-slate-400 mt-0.5 font-medium">Recorded contracts</p>
+          </div>
+          <div className="h-11 w-11 rounded-xl bg-slate-900 text-white flex items-center justify-center shadow-xs">
+            <ClipboardList size={20} className="text-[#46B351]" />
+          </div>
+        </div>
+
+        <div className="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs flex items-center justify-between">
+          <div>
+            <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-600 flex items-center gap-1.5">
+              <span className="relative flex h-2 w-2">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+              </span>
+              In Progress
+            </p>
+            <p className="text-2xl font-black text-slate-900 mt-1">{counts.inProgress}</p>
+            <p className="text-[10px] text-slate-400 mt-0.5 font-medium">Active haulage & transit</p>
+          </div>
+          <div className="h-11 w-11 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center border border-emerald-100">
+            <Truck size={20} />
+          </div>
+        </div>
+
+        <div className="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs flex items-center justify-between">
+          <div>
+            <p className="text-[11px] font-bold uppercase tracking-wider text-amber-600 flex items-center gap-1.5">
+              <span className="relative flex h-2 w-2">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75"></span>
+                <span className="relative inline-flex rounded-full h-2 w-2 bg-amber-500"></span>
+              </span>
+              Pending Approval
+            </p>
+            <p className="text-2xl font-black text-slate-900 mt-1">{counts.pending}</p>
+            <p className="text-[10px] text-slate-400 mt-0.5 font-medium">Awaiting site start</p>
+          </div>
+          <div className="h-11 w-11 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center border border-amber-100">
+            <Clock size={20} />
+          </div>
+        </div>
+
+        <div className="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs flex items-center justify-between">
+          <div>
+            <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Total Contract Value</p>
+            <p className="text-2xl font-black text-[#00705a] mt-1">
+              ₹{(totalValuation >= 10000000 
+                ? (totalValuation / 10000000).toFixed(2) + ' Cr' 
+                : totalValuation >= 100000 
+                ? (totalValuation / 100000).toFixed(2) + ' Lakh' 
+                : totalValuation.toLocaleString('en-IN'))}
+            </p>
+            <p className="text-[10px] text-slate-400 mt-0.5 font-medium">Total pipeline budget</p>
+          </div>
+          <div className="h-11 w-11 rounded-xl bg-emerald-50 text-[#00705a] flex items-center justify-center border border-emerald-100">
+            <IndianRupee size={20} />
+          </div>
+        </div>
+      </div>
 
       {/* ── Toolbar & Filters ────────────────────────────────────────────── */}
-      <div className="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm flex flex-col md:flex-row gap-3 items-center justify-between">
+      <div className="bg-white rounded-2xl p-3 sm:p-4 border border-slate-200/80 shadow-xs flex flex-col md:flex-row gap-3 items-center justify-between">
         <div className="relative w-full md:w-80">
           <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
           <input
@@ -2035,23 +2134,40 @@ export default function WorkOrdersPage() {
             value={searchQuery}
             onChange={e => setSearchQuery(e.target.value)}
             placeholder="Search order #, title, site, commodity..."
-            className="w-full pl-9 pr-3.5 py-2 text-xs rounded-xl bg-slate-50 border border-slate-200 focus:outline-none focus:ring-2 focus:ring-[#46B351]/20 focus:border-[#46B351] transition-all placeholder:text-slate-400"
+            className="w-full pl-9 pr-8 py-2 text-xs rounded-xl bg-slate-50 border border-slate-200 focus:outline-none focus:ring-2 focus:ring-[#00705a]/20 focus:border-[#00705a] transition-all placeholder:text-slate-400 font-medium"
           />
+          {searchQuery && (
+            <button
+              onClick={() => setSearchQuery('')}
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-0.5"
+            >
+              <X size={14} />
+            </button>
+          )}
         </div>
 
         <div className="flex flex-wrap items-center gap-2 w-full md:w-auto justify-end">
           <div className="inline-flex bg-slate-100 p-1 rounded-xl border border-slate-200/60 text-xs font-semibold">
-            {['All', 'Pending', 'Created'].map(st => (
+            {[
+              { id: 'All', label: 'All Orders', count: counts.all },
+              { id: 'Active', label: 'Active', count: counts.inProgress },
+              { id: 'Completed', label: 'Completed', count: counts.completed }
+            ].map(tab => (
               <button
-                key={st}
-                onClick={() => setStatusFilter(st)}
-                className={`px-3 py-1 rounded-lg transition-all ${
-                  statusFilter === st
+                key={tab.id}
+                onClick={() => setStatusFilter(tab.id)}
+                className={`px-3 py-1.5 rounded-lg transition-all flex items-center gap-1.5 cursor-pointer ${
+                  statusFilter === tab.id
                     ? 'bg-white text-slate-900 shadow-xs font-bold'
                     : 'text-slate-500 hover:text-slate-800'
                 }`}
               >
-                {st}
+                <span>{tab.label}</span>
+                <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-black ${
+                  statusFilter === tab.id ? 'bg-[#00705a] text-white' : 'bg-slate-200 text-slate-600'
+                }`}>
+                  {tab.count}
+                </span>
               </button>
             ))}
           </div>
@@ -2059,19 +2175,19 @@ export default function WorkOrdersPage() {
       </div>
 
       {/* ── Table / List Section ─────────────────────────────────────────── */}
-      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+      <div className="bg-white rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden transition-all">
         {loading ? (
-          <div className="py-20 text-center">
-            <div className="inline-block animate-spin rounded-full h-8 w-8 border-4 border-slate-200 border-t-[#46B351]" />
-            <p className="mt-3 text-xs text-slate-500 font-semibold">Loading work orders...</p>
+          <div className="py-24 text-center">
+            <div className="inline-block animate-spin rounded-full h-8 w-8 border-4 border-slate-200 border-t-[#00705a]" />
+            <p className="mt-3 text-xs text-slate-500 font-semibold tracking-tight">Loading work orders...</p>
           </div>
         ) : filteredOrders.length === 0 ? (
-          <div className="py-20 text-center px-4">
-            <div className="h-14 w-14 rounded-2xl bg-slate-100 text-slate-400 mx-auto flex items-center justify-center mb-3">
-              <ClipboardList size={28} />
+          <div className="py-24 text-center px-4">
+            <div className="h-16 w-16 rounded-2xl bg-slate-50 text-slate-400 mx-auto flex items-center justify-center mb-3.5 border border-slate-100 shadow-2xs">
+              <ClipboardList size={30} className="text-slate-400" />
             </div>
-            <h3 className="text-base font-bold text-slate-800">No work orders found</h3>
-            <p className="text-xs text-slate-400 max-w-sm mx-auto mt-1">
+            <h3 className="text-base font-bold text-slate-800 tracking-tight">No work orders found</h3>
+            <p className="text-xs text-slate-400 max-w-sm mx-auto mt-1 leading-relaxed">
               {searchQuery || statusFilter !== 'All'
                 ? 'Try adjusting your filters or search keywords.'
                 : 'Click "Create Work Order" to schedule your first operational order.'}
@@ -2079,7 +2195,7 @@ export default function WorkOrdersPage() {
             {!searchQuery && statusFilter === 'All' && (
               <button
                 onClick={handleOpenCreate}
-                className="mt-4 inline-flex items-center gap-2 bg-[#0F172A] text-white text-xs font-bold px-4 py-2 rounded-xl shadow-sm hover:bg-slate-800 transition-colors"
+                className="mt-4.5 inline-flex items-center gap-2 bg-[#0F172A] hover:bg-slate-800 text-white text-xs font-bold px-4.5 py-2.5 rounded-xl shadow-sm hover:shadow active:scale-95 transition-all cursor-pointer"
               >
                 <Plus size={14} className="text-[#46B351]" /> Create First Order
               </button>
@@ -2089,214 +2205,150 @@ export default function WorkOrdersPage() {
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs border-collapse">
               <thead>
-                <tr className="bg-slate-50/80 border-b border-slate-200/80 text-slate-500 uppercase tracking-wider font-bold text-[10px]">
-                  <th className="py-3 px-4">Order #</th>
-                  <th className="py-3 px-4">Title & Scope</th>
-                  <th className="py-3 px-4">Client Name / ID</th>
-                  <th className="py-3 px-4">Work Site / Location</th>
-                  <th className="py-3 px-4">Division</th>
-                  <th className="py-3 px-4">Commodity & Quantity</th>
-                  <th className="py-3 px-4">Estimated Budget (₹)</th>
-                  <th className="py-3 px-4">Status</th>
-                  <th className="py-3 px-4">Duration (Start → End)</th>
-                  <th className="py-3 px-4 text-center">Project Action</th>
-                  <th className="py-3 px-4 text-right">Actions</th>
+                <tr className="bg-slate-50/90 border-b border-slate-200 text-slate-500 font-semibold tracking-wider text-[11px] select-none">
+                  <th className="py-4 px-5 w-[140px]">Order #</th>
+                  <th className="py-4 px-5">Work Order & Client</th>
+                  <th className="py-4 px-5 w-[190px]">Commodity & Volume</th>
+                  <th className="py-4 px-5 w-[180px]">Contract Value (₹)</th>
+                  <th className="py-4 px-5 w-[190px]">Status & Project</th>
+                  <th className="py-4 px-5 text-right w-[110px]">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
-                {filteredOrders.map(order => (
-                  <tr key={order.id} className="hover:bg-slate-50/70 transition-colors group">
-                    {/* Order # */}
-                    <td className="py-3.5 px-4 whitespace-nowrap">
-                      <button
-                        onClick={() => setViewingOrder(order)}
-                        className="font-mono font-bold text-blue-600 hover:text-blue-800 hover:underline inline-flex items-center gap-1"
-                      >
-                        {order.orderNumber}
-                      </button>
-                      <div className="text-[10px] text-slate-400 mt-0.5">
-                        {order.createdAt ? new Date(order.createdAt).toLocaleDateString() : ''}
-                      </div>
-                    </td>
-
-                    {/* Title & Scope */}
-                    <td className="py-3.5 px-4 max-w-xs">
-                      <div className="font-bold text-slate-800 truncate text-[13px]">{order.title}</div>
-                      {order.description && (
-                        <p className="text-[11px] text-slate-500 truncate mt-0.5">{order.description}</p>
-                      )}
-                    </td>
-
-                    {/* Client Name / ID */}
-                    <td className="py-3.5 px-4 whitespace-nowrap">
-                      {order.clientName ? (
-                        <div>
-                          <div className="font-bold text-slate-800 flex items-center gap-1.5">
-                            <Building2 size={12} className="text-[#46B351] shrink-0" />
-                            <span className="truncate max-w-[140px]">{order.clientName}</span>
-                          </div>
-                          {order.clientCode && (
-                            <div className="text-[10px] text-slate-400 font-mono mt-0.5">
-                              {order.clientCode}
+              <tbody className="divide-y divide-slate-100/90 bg-white">
+                {filteredOrders.map(order => {
+                  const isInProgress = order.status === 'In Progress';
+                  const isCompleted = order.status === 'Completed' || Boolean(order.projectId);
+                  return (
+                    <tr
+                      key={order.id}
+                      className="hover:bg-slate-50/80 transition-colors group relative"
+                    >
+                      {/* 1. Order # */}
+                      <td className="py-4 px-5 whitespace-nowrap align-middle">
+                        <div className="flex items-center gap-2.5">
+                          <span
+                            className={`w-1.5 h-7 rounded-full shrink-0 ${
+                              isInProgress
+                                ? 'bg-[#00705a]'
+                                : isCompleted
+                                ? 'bg-blue-600'
+                                : 'bg-amber-400'
+                            }`}
+                          />
+                          <div>
+                            <button
+                              onClick={() => setViewingOrder(order)}
+                              className="font-mono font-bold text-xs bg-slate-100/90 hover:bg-slate-200/90 text-slate-800 px-2.5 py-1 rounded-md border border-slate-200/90 transition-all hover:border-slate-300 inline-flex items-center gap-1 shadow-2xs cursor-pointer group-hover:border-[#00705a]/30"
+                              title="View dossier"
+                            >
+                              {order.orderNumber}
+                            </button>
+                            <div className="text-[11px] text-slate-400 mt-1 font-medium tabular-nums pl-0.5">
+                              {order.createdAt ? new Date(order.createdAt).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : ''}
                             </div>
-                          )}
+                          </div>
                         </div>
-                      ) : (
-                        <span className="text-slate-400 italic">Unassigned</span>
-                      )}
-                    </td>
+                      </td>
 
-                    {/* Worksite & Location / Route */}
-                    <td className="py-3.5 px-4 whitespace-nowrap">
-                      <div className="flex items-center gap-1.5 font-semibold text-slate-700">
-                        <MapPin size={12} className="text-[#46B351] shrink-0" />
-                        <span className="truncate max-w-[200px]" title={order.worksiteName || undefined}>
-                          {order.worksiteName || 'Unassigned Site'}
-                        </span>
-                      </div>
-                      {(order.loadingLocation || order.unloadingLocation) ? (
-                        <div className="flex items-center gap-1 text-[10px] text-blue-700 font-semibold bg-blue-50 border border-blue-100 rounded px-1.5 py-0.5 mt-1 max-w-[210px] truncate" title={`${order.loadingLocation || 'Origin'} ➔ ${order.unloadingLocation || 'Destination'}`}>
-                          <span className="truncate max-w-[90px]">{order.loadingLocation || 'Origin'}</span>
-                          <ArrowRight size={10} className="shrink-0 text-blue-500" />
-                          <span className="truncate max-w-[90px]">{order.unloadingLocation || 'Destination'}</span>
-                        </div>
-                      ) : order.projectLocationAddress ? (
-                        <div className="text-[10px] text-slate-400 truncate max-w-[200px] mt-0.5" title={order.projectLocationAddress}>
-                          {order.projectLocationAddress}
-                        </div>
-                      ) : null}
-                      {order.transportModes && (
-                        <div className="flex flex-wrap gap-1 mt-1">
-                          {order.transportModes.split(',').map(m => m.trim()).filter(Boolean).map(m => (
-                            <span key={m} className="text-[9px] bg-slate-100 text-slate-600 px-1.5 py-0.2 rounded font-medium border border-slate-200/60">
-                              {m}
-                            </span>
-                          ))}
-                        </div>
-                      )}
-                    </td>
-
-                    {/* Division */}
-                    <td className="py-3.5 px-4 whitespace-nowrap">
-                      {order.divisionName ? (
-                        <div className="flex flex-wrap gap-1 max-w-[200px]">
-                          {order.divisionName.split(',').map(d => d.trim()).filter(Boolean).map(d => (
-                            <span key={d} className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-slate-100 text-slate-700 border border-slate-200">
-                              <Network size={10} className="text-slate-500 shrink-0" />
-                              <span className="truncate max-w-[120px]">{d}</span>
-                            </span>
-                          ))}
-                        </div>
-                      ) : (
-                        <span className="text-slate-400 italic">No division</span>
-                      )}
-                    </td>
-
-                    {/* Commodity & Quantity */}
-                    <td className="py-3.5 px-4 whitespace-nowrap">
-                      <div className="font-bold text-slate-800 flex items-center gap-1">
-                        <Package size={12} className="text-amber-500 shrink-0" />
-                        <span>{order.commodity || 'N/A'}</span>
-                      </div>
-                      {order.contractQuantity && (
-                        <div className="text-[10px] text-slate-500 font-semibold mt-0.5">
-                          {Number(order.contractQuantity).toLocaleString()} {order.contractQuantityUnit || 'Units'}
-                        </div>
-                      )}
-                    </td>
-
-                    {/* Estimated Budget & Commercial */}
-                    <td className="py-3.5 px-4 whitespace-nowrap">
-                      <span className="font-bold text-slate-800">
-                        ₹{Number(order.estimatedCost || 0).toLocaleString()}
-                      </span>
-                      {Number(order.ratePerUnit) > 0 && (
-                        <div className="text-[10px] text-slate-500 font-medium mt-0.5">
-                          ₹{Number(order.ratePerUnit).toLocaleString()} / {order.rateType || 'Ton'}
-                        </div>
-                      )}
-                      {order.isLossApplicable && (
-                        <div className="text-[9px] text-amber-700 font-semibold bg-amber-50 px-1.5 py-0.2 rounded w-fit mt-0.5 border border-amber-200/60">
-                          Loss: {order.allowedLossPercent || 0}%
-                        </div>
-                      )}
-                    </td>
-
-                    {/* Status Badge: Created if project exists, else Pending */}
-                    <td className="py-3.5 px-4 whitespace-nowrap">
-                      {getStatusBadge(order)}
-                    </td>
-
-                    {/* Duration: Start -> End */}
-                    <td className="py-3.5 px-4 whitespace-nowrap">
-                      <div className="flex items-center gap-1.5 text-slate-700 font-medium">
-                        <Calendar size={12} className="text-slate-400 shrink-0" />
-                        <span>
-                          {order.startDate ? new Date(order.startDate).toLocaleDateString() : 'Start'}
-                          {' → '}
-                          {(order.endDate || order.dueDate) ? new Date(order.endDate || order.dueDate!).toLocaleDateString() : 'End'}
-                        </span>
-                      </div>
-                    </td>
-
-                    {/* Project Action: Direct Create Project Button or Converted Badge */}
-                    <td className="py-3.5 px-4 whitespace-nowrap text-center">
-                      {order.projectId ? (
-                        <div className="inline-flex flex-col items-center gap-0.5">
-                          <Link
-                            to={`/tenant/project-management/${order.projectId}`}
-                            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold bg-blue-50 text-blue-700 border border-blue-200/80 hover:bg-blue-100 transition-colors"
-                            title="View project details"
-                          >
-                            <Briefcase size={12} className="text-blue-600" />
-                            <span>{order.projectId}</span>
-                          </Link>
-                          {order.assignedStaffName && (
-                            <span className="text-[10px] text-slate-400 font-medium">
-                              Head: {order.assignedStaffName}
-                            </span>
-                          )}
-                        </div>
-                      ) : (
-                        <button
-                          onClick={() => handleOpenProjectConversionModal(order)}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-[#0F172A] text-white hover:bg-slate-800 shadow-sm active:scale-95 transition-all"
-                          title="Open popup to assign Project Head in division and create project"
-                        >
-                          <FolderPlus size={13} className="text-[#46B351]" />
-                          Create Project
-                        </button>
-                      )}
-                    </td>
-
-                    {/* Actions */}
-                    <td className="py-3.5 px-4 text-right whitespace-nowrap">
-                      <div className="inline-flex items-center gap-1">
-                        <button
+                      {/* 2. Work Order & Client */}
+                      <td className="py-4 px-5 align-middle max-w-sm">
+                        <div
                           onClick={() => setViewingOrder(order)}
-                          title="View Details"
-                          className="p-1.5 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
+                          className="font-semibold text-slate-900 hover:text-[#00705a] text-[13.5px] tracking-tight cursor-pointer transition-colors leading-snug line-clamp-1"
+                          title={order.title}
                         >
-                          <Eye size={15} />
-                        </button>
-                        <button
-                          onClick={() => handleOpenEdit(order)}
-                          title="Edit Order"
-                          className="p-1.5 text-slate-400 hover:text-[#46B351] hover:bg-emerald-50 rounded-lg transition-colors"
-                        >
-                          <Edit2 size={15} />
-                        </button>
-                        <button
-                          onClick={() => handleDelete(order.id)}
-                          title="Delete Order"
-                          className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors"
-                        >
-                          <Trash2 size={15} />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
+                          {order.title}
+                        </div>
+                        <div className="flex items-center gap-2 mt-1 text-[12px] text-slate-500">
+                          <span className="font-medium text-slate-700 flex items-center gap-1">
+                            <Building2 size={13} className="text-slate-400 shrink-0" />
+                            <span className="truncate max-w-[150px]">{order.clientName || 'Direct Client'}</span>
+                          </span>
+                          {order.divisionName && (
+                            <>
+                              <span className="text-slate-300">•</span>
+                              <span className="text-slate-500 truncate max-w-[120px] font-normal">
+                                {order.divisionName}
+                              </span>
+                            </>
+                          )}
+                        </div>
+                      </td>
+
+                      {/* 3. Commodity & Volume */}
+                      <td className="py-4 px-5 whitespace-nowrap align-middle">
+                        <div className="font-bold text-slate-800 flex items-center gap-1.5 text-[12.5px] tracking-tight">
+                          <div className="w-5 h-5 rounded-md bg-amber-50 border border-amber-200/70 flex items-center justify-center shrink-0">
+                            <Package size={12} className="text-amber-600" />
+                          </div>
+                          <span className="truncate max-w-[140px]">{order.commodity || 'Aggregates'}</span>
+                        </div>
+                        {order.contractQuantity ? (
+                          <div className="text-[11.5px] text-slate-700 font-bold mt-1 tabular-nums flex items-center gap-1">
+                            <span>{Number(order.contractQuantity).toLocaleString('en-IN')}</span>
+                            <span className="text-[10px] uppercase font-bold text-slate-400 bg-slate-100 px-1.5 py-0.2 rounded border border-slate-200/60">
+                              {order.contractQuantityUnit || 'MT'}
+                            </span>
+                          </div>
+                        ) : (
+                          <div className="text-[11px] text-slate-400 italic mt-1 font-medium">Open Volume</div>
+                        )}
+                      </td>
+
+                      {/* 4. Contract Value (₹) */}
+                      <td className="py-4 px-5 whitespace-nowrap align-middle">
+                        <div className="font-extrabold text-slate-900 text-[13.5px] tabular-nums tracking-tight">
+                          ₹{Number(order.estimatedCost || 0).toLocaleString('en-IN')}
+                        </div>
+                        {Number(order.ratePerUnit) > 0 ? (
+                          <div className="text-[11px] text-slate-500 font-medium mt-1 tabular-nums flex items-center gap-1">
+                            <span className="font-semibold text-slate-700">₹{Number(order.ratePerUnit).toLocaleString('en-IN')}</span>
+                            <span className="text-slate-400">/ {order.rateType || 'MT'}</span>
+                          </div>
+                        ) : (
+                          <div className="text-[10px] text-slate-400 italic mt-0.5">Fixed Lumsum</div>
+                        )}
+                      </td>
+
+                      {/* 5. Status & Project */}
+                      <td className="py-4 px-5 whitespace-nowrap align-middle">
+                        <div className="flex items-center gap-2.5">
+                          {getStatusBadge(order)}
+                          {order.projectId && (
+                            <Link
+                              to={`/tenant/project-management/${order.projectId}`}
+                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200/80 transition-colors"
+                              title="View Project Management Workspace"
+                            >
+                              <Briefcase size={11} className="text-slate-500 shrink-0" />
+                              <span className="font-mono">{order.projectId}</span>
+                            </Link>
+                          )}
+                        </div>
+                      </td>
+
+                      {/* 6. Actions (View Dossier & Edit — No Delete) */}
+                      <td className="py-4 px-5 text-right whitespace-nowrap align-middle">
+                        <div className="inline-flex items-center gap-1.5 justify-end">
+                          <button
+                            onClick={() => setViewingOrder(order)}
+                            title="View Full Details Dossier"
+                            className="p-2 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-xl transition-all border border-transparent hover:border-blue-100 cursor-pointer shadow-2xs hover:shadow-xs"
+                          >
+                            <Eye size={15} />
+                          </button>
+                          <button
+                            onClick={() => handleOpenEdit(order)}
+                            title="Edit Work Order"
+                            className="p-2 text-slate-400 hover:text-[#00705a] hover:bg-emerald-50 rounded-xl transition-all border border-transparent hover:border-emerald-100 cursor-pointer shadow-2xs hover:shadow-xs"
+                          >
+                            <Edit2 size={15} />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>

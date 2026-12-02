@@ -614,7 +614,6 @@ const styles = StyleSheet.create({
     padding: 4,
   },
   headerTitle: {
-    fontFamily: 'Geist',
     fontSize: 16,
     fontWeight: '800',
     color: '#0F172A',
@@ -631,7 +630,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   avatarMiniText: {
-    fontFamily: 'Geist',
     fontSize: 11,
     fontWeight: '800',
     color: '#FFFFFF',
@@ -661,20 +659,17 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   welcomeGreeting: {
-    fontFamily: 'Geist',
     fontSize: 12,
     color: '#94A3B8',
     fontWeight: '600',
   },
   welcomeName: {
-    fontFamily: 'Geist',
     fontSize: 18,
     fontWeight: '800',
     color: '#FFFFFF',
     marginTop: 2,
   },
   welcomeRole: {
-    fontFamily: 'Geist',
     fontSize: 11,
     color: '#CBD5E1',
     marginTop: 4,
@@ -688,7 +683,6 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(255, 255, 255, 0.08)',
   },
   deptText: {
-    fontFamily: 'Geist',
     fontSize: 11,
     fontWeight: '700',
     color: '#FFFFFF',
@@ -708,13 +702,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   metricVal: {
-    fontFamily: 'Geist',
     fontSize: 20,
     fontWeight: '800',
     color: '#1E293B',
   },
   metricLbl: {
-    fontFamily: 'Geist',
     fontSize: 10,
     color: '#64748B',
     fontWeight: '700',
@@ -722,7 +714,6 @@ const styles = StyleSheet.create({
     textTransform: 'uppercase',
   },
   sectionHeader: {
-    fontFamily: 'Geist',
     fontSize: 11,
     fontWeight: '800',
     color: '#64748B',
@@ -748,7 +739,6 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   statusLabel: {
-    fontFamily: 'Geist',
     fontSize: 13,
     fontWeight: '700',
     color: '#475569',
@@ -759,7 +749,6 @@ const styles = StyleSheet.create({
     borderRadius: 8,
   },
   statusIndicatorText: {
-    fontFamily: 'Geist',
     fontSize: 11,
     fontWeight: '800',
   },
@@ -796,7 +785,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#FFFFFF',
     borderRadius: 12,
     paddingVertical: 12,
     borderWidth: 1,
@@ -804,7 +793,6 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   actionBtnText: {
-    fontFamily: 'Geist',
     fontSize: 12,
     fontWeight: '700',
     color: '#475569',
@@ -840,13 +828,11 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
   },
   leaveName: {
-    fontFamily: 'Geist',
     fontSize: 13,
     fontWeight: '800',
     color: '#1E293B',
   },
   leaveDetails: {
-    fontFamily: 'Geist',
     fontSize: 11,
     color: '#64748B',
     marginTop: 2,
@@ -872,13 +858,11 @@ const styles = StyleSheet.create({
     borderColor: '#D1FAE5',
   },
   rejectText: {
-    fontFamily: 'Geist',
     fontSize: 11,
     fontWeight: '700',
     color: '#EF4444',
   },
   approveText: {
-    fontFamily: 'Geist',
     fontSize: 11,
     fontWeight: '700',
     color: '#10B981',
@@ -893,7 +877,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   emptyText: {
-    fontFamily: 'Geist',
     fontSize: 12,
     fontWeight: '700',
     color: '#94A3B8',
@@ -914,14 +897,12 @@ const styles = StyleSheet.create({
     marginRight: 14,
   },
   infoLabel: {
-    fontFamily: 'Geist',
     fontSize: 10,
     fontWeight: '700',
     color: '#94A3B8',
     textTransform: 'uppercase',
   },
   infoValue: {
-    fontFamily: 'Geist',
     fontSize: 13,
     fontWeight: '600',
     color: '#1E293B',
@@ -948,13 +929,11 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   logName: {
-    fontFamily: 'Geist',
     fontSize: 13,
     fontWeight: '800',
     color: '#0F172A',
   },
   logMeta: {
-    fontFamily: 'Geist',
     fontSize: 10,
     fontWeight: '600',
     color: '#64748B',
@@ -972,14 +951,12 @@ const styles = StyleSheet.create({
     backgroundColor: '#10B981',
   },
   badgeCompletedText: {
-    fontFamily: 'Geist',
     fontSize: 8,
     fontWeight: '800',
     color: '#475569',
     textTransform: 'uppercase',
   },
   badgeActiveText: {
-    fontFamily: 'Geist',
     fontSize: 8,
     fontWeight: '900',
     color: '#FFFFFF',
@@ -1000,14 +977,12 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   timeLabel: {
-    fontFamily: 'Geist',
     fontSize: 8,
     fontWeight: '800',
     color: '#94A3B8',
     letterSpacing: 0.5,
   },
   timeValue: {
-    fontFamily: 'Geist',
     fontSize: 11,
     fontWeight: '700',
     color: '#0F172A',
@@ -1034,13 +1009,11 @@ const styles = StyleSheet.create({
     marginBottom: 20,
   },
   modalTitle: {
-    fontFamily: 'Geist',
     fontSize: 18,
     fontWeight: '800',
     color: '#0F172A',
   },
   modalSubtitle: {
-    fontFamily: 'Geist',
     fontSize: 12,
     fontWeight: '600',
     color: '#64748B',
@@ -1049,7 +1022,7 @@ const styles = StyleSheet.create({
   closeButton: {
     padding: 6,
     borderRadius: 8,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#FFFFFF',
   },
   modalStatsRow: {
     flexDirection: 'row',
@@ -1058,7 +1031,7 @@ const styles = StyleSheet.create({
   },
   modalStatBlock: {
     flex: 1,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#FFFFFF',
     borderRadius: 12,
     padding: 12,
     alignItems: 'center',
@@ -1066,21 +1039,18 @@ const styles = StyleSheet.create({
     borderColor: '#F1F5F9',
   },
   statLabel: {
-    fontFamily: 'Geist',
     fontSize: 8,
     fontWeight: '800',
     color: '#94A3B8',
     letterSpacing: 0.5,
   },
   statVal: {
-    fontFamily: 'Geist',
     fontSize: 14,
     fontWeight: '800',
     color: '#0F172A',
     marginTop: 4,
   },
   modalSectionTitle: {
-    fontFamily: 'Geist',
     fontSize: 10,
     fontWeight: '800',
     color: '#94A3B8',
@@ -1113,13 +1083,11 @@ const styles = StyleSheet.create({
     marginVertical: 4,
   },
   modalLogDate: {
-    fontFamily: 'Geist',
     fontSize: 12,
     fontWeight: '700',
     color: '#334155',
   },
   modalLogTimeText: {
-    fontFamily: 'Geist',
     fontSize: 11,
     fontWeight: '600',
     color: '#64748B',
@@ -1131,7 +1099,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   modalCloseBtnText: {
-    fontFamily: 'Geist',
     fontSize: 12,
     fontWeight: '800',
     color: '#FFFFFF',

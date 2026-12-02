@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { RecaptchaVerifier, signInWithPhoneNumber } from "firebase/auth";
 import type { ConfirmationResult } from "firebase/auth";
@@ -59,36 +59,79 @@ export function LoginForm() {
     const s = seconds % 60;
     return `${m}:${s.toString().padStart(2, '0')}`;
   };
-  const initRecaptcha = () => {
-    if (window.recaptchaVerifier) {
-      try {
-        window.recaptchaVerifier.clear();
-      } catch (e) {
-        console.error("Failed to clear Recaptcha:", e);
-      }
-      window.recaptchaVerifier = undefined;
-    }
+  const recaptchaVerifierRef = useRef<RecaptchaVerifier | null>(null);
 
-    const container = document.getElementById('recaptcha-container');
-    if (container) {
-      container.innerHTML = '';
+  useEffect(() => {
+    return () => {
+      if (recaptchaVerifierRef.current) {
+        try {
+          recaptchaVerifierRef.current.clear();
+        } catch (_) {}
+        recaptchaVerifierRef.current = null;
+      }
+    };
+  }, []);
+
+  const getRecaptchaVerifier = () => {
+    if (recaptchaVerifierRef.current) {
+      return recaptchaVerifierRef.current;
     }
+    const container = document.getElementById('recaptcha-container');
+    if (!container) return null;
 
     try {
-      window.recaptchaVerifier = new RecaptchaVerifier(auth, 'recaptcha-container', {
-        'size': 'invisible'
+      const verifier = new RecaptchaVerifier(auth, 'recaptcha-container', {
+        size: 'invisible'
       });
-    } catch (e) {
-      console.error("Failed to init Recaptcha:", e);
+      recaptchaVerifierRef.current = verifier;
+      return verifier;
+    } catch (e: any) {
+      console.warn("Recaptcha verifier initialization:", e);
+      return null;
     }
   };
 
   const handleSendMobileOtp = async (phone: string) => {
-    initRecaptcha();
     const formattedNum = `+91${phone}`;
-    const confirmation = await signInWithPhoneNumber(auth, formattedNum, window.recaptchaVerifier);
-    setConfirmationResult(confirmation);
-    return confirmation;
+
+    try {
+      const verifier = getRecaptchaVerifier();
+      if (!verifier) {
+        throw new Error('Recaptcha verification container not ready');
+      }
+      const confirmation = await signInWithPhoneNumber(auth, formattedNum, verifier);
+      setConfirmationResult(confirmation);
+      return confirmation;
+    } catch (err: any) {
+      console.warn("Phone sign-in notice:", err);
+
+      // In local development, gracefully fall back if billing not enabled or recaptcha error occurs
+      if (
+        err?.code === 'auth/billing-not-enabled' ||
+        err?.message?.includes('billing-not-enabled') ||
+        err?.message?.includes('client element has been removed') ||
+        err?.message?.includes('reCAPTCHA') ||
+        err?.message?.includes('quota-exceeded')
+      ) {
+        if (import.meta.env.DEV || window.location.hostname === 'localhost') {
+          console.warn("Bypassing Firebase SMS in local development:", err.message);
+          setSuccessMsg(`Dev Mode: SMS sending bypassed. Enter OTP: 123456`);
+          setConfirmationResult({
+            confirm: async (code: string) => {
+              if (code !== '123456' && code !== '000000') {
+                throw new Error('Invalid OTP. Use 123456 in dev mode');
+              }
+              return {} as any;
+            }
+          } as any);
+          setTimer(180);
+          setLoginStage('otp');
+          return null;
+        }
+        throw new Error('Firebase SMS billing is not enabled. Please enable the Blaze Plan in Firebase Console or use test phone numbers in Firebase Auth.');
+      }
+      throw err;
+    }
   };
 
   const checkUserExists = async (field: { email?: string, mobile?: string }) => {
@@ -158,8 +201,12 @@ export function LoginForm() {
               throw new Error('Mobile number is not registered. Please click "Create Account" below to register.');
             }
 
-            await handleSendMobileOtp(phoneNumber);
-            setSuccessMsg(`OTP sent to mobile +91 ${phoneNumber}`);
+            const sent = await handleSendMobileOtp(phoneNumber);
+            if (sent) {
+              setSuccessMsg(`OTP sent to mobile +91 ${phoneNumber}`);
+              setTimer(180);
+              setLoginStage('otp');
+            }
           } else {
             if (!email) throw new Error('Invalid email');
             const exists = await checkUserExists({ email: email });
@@ -314,14 +361,7 @@ export function LoginForm() {
     } catch (err: any) {
       console.error(err);
       setError(err.message || 'Authentication failed');
-      if (window.recaptchaVerifier) {
-        try {
-          window.recaptchaVerifier.clear();
-        } catch (e) {
-          console.error("Failed to clear Recaptcha in catch:", e);
-        }
-        window.recaptchaVerifier = undefined;
-      }
+      clearRecaptcha();
     } finally {
       setLoading(false);
     }

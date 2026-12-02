@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { Link } from 'react-router-dom';
 import { useAuth } from '../../../context/AuthContext';
 import { apiFetch } from '../../../lib/api';
 import {
@@ -863,6 +864,13 @@ export default function RolesPage() {
                 <Users size={13} />
                 <span>By Employee (Personal)</span>
               </button>
+              <Link
+                to="/tenant/roles/capture-fields"
+                className="px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 text-emerald-300 hover:bg-slate-800 hover:text-white"
+              >
+                <Sliders size={13} />
+                <span>Capture Fields</span>
+              </Link>
             </div>
 
             {accessMode === 'roles' && (

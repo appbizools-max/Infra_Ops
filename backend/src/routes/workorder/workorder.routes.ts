@@ -150,6 +150,60 @@ router.post('/api/tenant/work-orders', async (req, res) => {
     const effectiveEndDate = endDate || dueDate || null;
     const finalTransportModes = Array.isArray(transportModes) ? transportModes.join(', ') : (transportModes || '');
 
+    // ── Auto-generate linked Project ID (e.g. TNT-WO-0001) ──
+    const projName = title || `Project ${nextOrderNumber}`;
+    const projectPrefix = projName.replace(/[^a-zA-Z]/g, '').toUpperCase().substring(0, 3).padEnd(3, 'X');
+    let autoAssignedProj = false;
+    let projSeq = seqNum;
+    let nextProjId = '';
+    while (!autoAssignedProj) {
+      const padded = String(projSeq).padStart(4, '0');
+      nextProjId = `${companyPrefix}-${projectPrefix}-${padded}`;
+      const checkId = await pool.query(
+        'SELECT id FROM tenant_projects WHERE tenant_id = $1 AND project_id = $2',
+        [tenantId, nextProjId]
+      );
+      if (checkId.rows.length === 0) {
+        autoAssignedProj = true;
+      } else {
+        projSeq++;
+      }
+    }
+
+    const customerInfo = clientName
+      ? `${clientName}${clientCode ? ` (${clientCode})` : ''}`
+      : 'Direct Client';
+
+    // Auto-create Project in tenant_projects
+    await pool.query(
+      `INSERT INTO tenant_projects 
+       (tenant_id, project_id, name, location, location_block, customer, commodity, contract_quantity, contract_quantity_unit, contract_start_date, contract_end_date, other_data, status)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, 'Active')`,
+      [
+        tenantId,
+        nextProjId,
+        projName,
+        unloadingLocation || projectLocationAddress || loadingLocation || worksiteName || 'Main Corridor',
+        divisionName || 'General',
+        customerInfo,
+        commodity || 'General Cargo',
+        contractQuantity || null,
+        contractQuantityUnit || 'MT',
+        startDate || new Date().toISOString().split('T')[0],
+        effectiveEndDate || '',
+        JSON.stringify({
+          originWorkOrder: nextOrderNumber,
+          estimatedCost: Number(estimatedCost) || 0,
+          rateType: rateType || null,
+          ratePerUnit: Number(ratePerUnit) || 0,
+          loadingLocation: loadingLocation || null,
+          unloadingLocation: unloadingLocation || null,
+          transportModes: finalTransportModes || null,
+          notes: notes || ''
+        })
+      ]
+    );
+
     const insertRes = await pool.query(
       `INSERT INTO tenant_work_orders 
        (tenant_id, order_number, title, description, project_id, project_name, 
@@ -205,8 +259,8 @@ router.post('/api/tenant/work-orders', async (req, res) => {
         nextOrderNumber,
         title || `Work Order ${nextOrderNumber}`,
         description || '',
-        projectId || null,
-        projectName || null,
+        nextProjId,
+        projName,
         clientId || null,
         clientName || null,
         clientCode || null,
@@ -217,7 +271,7 @@ router.post('/api/tenant/work-orders', async (req, res) => {
         divisionName || null,
         departmentName || null,
         priority || 'Medium',
-        status || 'Pending',
+        'Active',
         startDate || null,
         effectiveEndDate,
         effectiveEndDate,

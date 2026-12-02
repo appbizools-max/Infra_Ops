@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../../../context/AuthContext';
 import { useNavigate } from 'react-router-dom';
-import { Briefcase, Plus, Search, Filter, Play, CheckCircle2, Clock, DollarSign, Users, MapPin, X, Calendar, Layers, MoreVertical, Trash2, Pin, Route } from 'lucide-react';
+import { Briefcase, Search, Filter, Play, CheckCircle2, Clock, Users, MapPin, Calendar, Layers, Eye, Route, ArrowRight, Package } from 'lucide-react';
+
 interface Project {
   id: string;
   name: string;
@@ -25,25 +26,7 @@ export default function ProjectsPage() {
   const [projects, setProjects] = useState<Project[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
-  const [worksiteFilter, setWorksiteFilter] = useState<string>('All');
-  const [worksitesList, setWorksitesList] = useState<string[]>([
-    'Head Office Main Site',
-    'Hitec City Phase-1 Site',
-    'Highway Overpass Site',
-    'North Block Yard',
-    'South Storage Batching Yard'
-  ]);
-  const [isAddWorksiteModalOpen, setIsAddWorksiteModalOpen] = useState(false);
-  const [newWorksiteName, setNewWorksiteName] = useState('');
-  const [newWorksiteProject, setNewWorksiteProject] = useState('');
-  const [newWorksiteSupervisor, setNewWorksiteSupervisor] = useState('');
-
-
-
-
-
   const [statusFilter, setStatusFilter] = useState<string>('All');
-  const [openMenuId, setOpenMenuId] = useState<string | null>(null);
 
   const fetchProjects = () => {
     if (currentUser) {
@@ -76,283 +59,253 @@ export default function ProjectsPage() {
                           prj.locationBlock.toLowerCase().includes(searchQuery.toLowerCase()) ||
                           prj.customer.toLowerCase().includes(searchQuery.toLowerCase()) ||
                           prj.commodity.toLowerCase().includes(searchQuery.toLowerCase()) ||
-                          (prj.contractQuantityUnit && prj.contractQuantityUnit.toLowerCase().includes(searchQuery.toLowerCase())) ||
-                          (prj.customFields && JSON.stringify(prj.customFields).toLowerCase().includes(searchQuery.toLowerCase()));
-    const matchesStatus = statusFilter === 'All' || prj.status === statusFilter;
-    const matchesWorksite = worksiteFilter === 'All' || 
-                            prj.location === worksiteFilter || 
-                            prj.locationBlock === worksiteFilter || 
-                            String(prj.customFields?.worksite || '').includes(worksiteFilter);
-    return matchesSearch && matchesStatus && matchesWorksite;
+                          (prj.contractQuantityUnit && prj.contractQuantityUnit.toLowerCase().includes(searchQuery.toLowerCase()));
+    const matchesStatus = statusFilter === 'All' || 
+                          (statusFilter === 'Active' && prj.status !== 'Completed') ||
+                          (statusFilter === 'Completed' && prj.status === 'Completed');
+    return matchesSearch && matchesStatus;
   });
 
-  const handleDeleteProject = (id: string) => {
-    if (!window.confirm('Are you sure you want to delete this project?')) return;
-    const baseUrl = import.meta.env.VITE_API_URL || 'http://localhost:5000';
-    const host = baseUrl.startsWith('http://localhost:3001') ? 'http://localhost:5000' : baseUrl;
-    fetch(`${host}/api/tenant/projects/${id}`, { method: 'DELETE' })
-      .then(res => {
-        if (res.ok) fetchProjects();
-        else alert('Failed to delete project');
-      })
-      .catch(err => console.error(err));
+  const counts = {
+    all: projects.length,
+    active: projects.filter(p => p.status !== 'Completed').length,
+    completed: projects.filter(p => p.status === 'Completed').length,
   };
-
-  const handleTogglePin = (id: string, currentPinStatus: boolean = false) => {
-    const baseUrl = import.meta.env.VITE_API_URL || 'http://localhost:5000';
-    const host = baseUrl.startsWith('http://localhost:3001') ? 'http://localhost:5000' : baseUrl;
-    fetch(`${host}/api/tenant/projects/${id}/pin`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ isPinned: !currentPinStatus })
-    })
-      .then(res => {
-        if (res.ok) {
-          fetchProjects();
-          setOpenMenuId(null);
-          alert(currentPinStatus ? 'Project Unpinned from Dashboard!' : 'Project Pinned to Dashboard!');
-        } else alert('Failed to update pin status');
-      })
-      .catch(err => console.error(err));
-  };
-
-
 
   return (
     <div className="space-y-6 relative">
       {/* Header Panel */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between space-y-3 sm:space-y-0">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h1 className="text-2xl font-black text-slate-900 leading-tight">Projects Management</h1>
-          <p className="text-sm text-slate-500 font-medium mt-0.5">Define, schedule, and track construction worksites.</p>
+          <p className="text-xs text-slate-500 font-medium mt-1">Live operational projects generated automatically from work orders.</p>
         </div>
-        <button
-          onClick={() => navigate('/tenant/project-management/new')}
-          className="flex items-center justify-center px-4 py-2.5 bg-[#1E3A8A] hover:bg-[#152a63] text-white font-bold rounded-xl text-sm transition-colors shadow-sm self-start sm:self-auto"
-        >
-          <Plus size={16} className="mr-2" />
-          Create Project
-        </button>
       </div>
 
       {/* Metrics Row */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <MetricCard icon={Briefcase} label="Total Projects" value={projects.length} subtext="System workspace" color="text-blue-600 bg-blue-50 border-blue-100" />
-        <MetricCard icon={Play} label="Active" value={projects.filter(p => p.status === 'Active').length} subtext="In execution" color="text-emerald-600 bg-emerald-50 border-emerald-100" />
-        <MetricCard icon={Clock} label="Planning & Hold" value={projects.filter(p => p.status === 'Planning' || p.status === 'On Hold').length} subtext="Awaiting sync" color="text-amber-600 bg-amber-50 border-amber-100" />
-        <MetricCard icon={CheckCircle2} label="Completed" value={projects.filter(p => p.status === 'Completed').length} subtext="Successfully delivered" color="text-indigo-600 bg-indigo-50 border-indigo-100" />
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <MetricCard icon={Briefcase} label="Total Projects" value={counts.all} subtext="Operational trackers" color="text-slate-700 bg-slate-50 border-slate-200" />
+        <MetricCard icon={Play} label="Active Projects" value={counts.active} subtext="In live operation" color="text-[#00705a] bg-emerald-50 border-emerald-200" />
+        <MetricCard icon={CheckCircle2} label="Completed" value={counts.completed} subtext="Delivered contracts" color="text-blue-600 bg-blue-50 border-blue-200" />
       </div>
 
-      {/* Filters Toolbar */}
-      <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-        <div className="flex-1 max-w-md relative">
-          <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+      {/* Controls Bar: Search & Status Tabs */}
+      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+        <div className="relative flex-1 max-w-md">
+          <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search by name, location, block, customer, cargo or unit..."
-            className="w-full pl-10 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-100 focus:border-[#1E3A8A] text-sm font-medium text-slate-800 placeholder-slate-400"
+            placeholder="Search by project ID, title, client, commodity..."
+            className="w-full pl-10 pr-4 py-2 bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#00705a]/20 focus:border-[#00705a] text-xs font-medium text-slate-800 placeholder-slate-400 shadow-2xs"
           />
         </div>
-        
-        <div className="flex flex-wrap items-center gap-3">
-          {/* Worksite Dropdown */}
-          <div className="flex items-center space-x-2">
-            <MapPin size={16} className="text-slate-400 shrink-0" />
-            <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">Worksite:</span>
-            <select
-              value={worksiteFilter}
-              onChange={(e) => setWorksiteFilter(e.target.value)}
-              className="bg-slate-50 border border-slate-200 text-slate-700 rounded-xl px-3 py-1.5 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-blue-100"
-            >
-              <option value="All">All Worksites</option>
-              {worksitesList.map((ws, idx) => (
-                <option key={idx} value={ws}>{ws}</option>
-              ))}
-            </select>
-          </div>
 
-          {/* Status Dropdown */}
-          <div className="flex items-center space-x-2">
-            <Filter size={16} className="text-slate-400 shrink-0" />
-            <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">Status:</span>
-            <select
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-              className="bg-slate-50 border border-slate-200 text-slate-700 rounded-xl px-3 py-1.5 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-blue-100"
+        {/* Status Segmented Tabs */}
+        <div className="inline-flex bg-slate-100 p-1 rounded-xl border border-slate-200/60 text-xs font-semibold self-start md:self-auto">
+          {[
+            { id: 'All', label: 'All Projects', count: counts.all },
+            { id: 'Active', label: 'Active', count: counts.active },
+            { id: 'Completed', label: 'Completed', count: counts.completed }
+          ].map(tab => (
+            <button
+              key={tab.id}
+              onClick={() => setStatusFilter(tab.id)}
+              className={`px-3 py-1.5 rounded-lg transition-all flex items-center gap-1.5 cursor-pointer ${
+                statusFilter === tab.id
+                  ? 'bg-white text-slate-900 shadow-xs font-bold'
+                  : 'text-slate-500 hover:text-slate-800'
+              }`}
             >
-              <option value="All">All Projects</option>
-              <option value="Active">Active</option>
-              <option value="Completed">Completed</option>
-              <option value="Planning">Planning</option>
-              <option value="On Hold">On Hold</option>
-            </select>
-          </div>
+              <span>{tab.label}</span>
+              <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-black ${
+                statusFilter === tab.id ? 'bg-[#00705a] text-white' : 'bg-slate-200 text-slate-600'
+              }`}>
+                {tab.count}
+              </span>
+            </button>
+          ))}
         </div>
       </div>
 
-      {/* Projects Grid List */}
-      {loading ? (
-        <div className="bg-white rounded-2xl border border-slate-200 p-12 text-center shadow-sm">
-          <p className="text-sm font-semibold text-slate-500">Loading projects...</p>
-        </div>
-      ) : filteredProjects.length === 0 ? (
-        <div className="bg-white rounded-2xl border border-slate-200 p-12 text-center shadow-sm">
-          <div className="w-16 h-16 bg-slate-50 border border-slate-100 rounded-full flex items-center justify-center mx-auto mb-4">
-            <Briefcase size={24} className="text-slate-400" />
+      {/* Projects Table List */}
+      <div className="bg-white rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden transition-all">
+        {loading ? (
+          <div className="py-24 text-center">
+            <div className="inline-block animate-spin rounded-full h-8 w-8 border-4 border-slate-200 border-t-[#00705a]" />
+            <p className="mt-3 text-xs text-slate-500 font-semibold tracking-tight">Loading projects...</p>
           </div>
-          <h3 className="text-base font-bold text-slate-800">No Projects Found</h3>
-          <p className="text-xs text-slate-500 max-w-xs mx-auto mt-1 font-medium">Get started by creating your first construction project tracker.</p>
-        </div>
-      ) : (
-        <div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
+        ) : filteredProjects.length === 0 ? (
+          <div className="py-24 text-center px-4">
+            <div className="h-16 w-16 rounded-2xl bg-slate-50 text-slate-400 mx-auto flex items-center justify-center mb-3.5 border border-slate-100 shadow-2xs">
+              <Briefcase size={30} className="text-slate-400" />
+            </div>
+            <h3 className="text-base font-bold text-slate-800 tracking-tight">No projects found</h3>
+            <p className="text-xs text-slate-400 max-w-sm mx-auto mt-1 leading-relaxed">
+              {searchQuery || statusFilter !== 'All'
+                ? 'Try adjusting your search query or status filter.'
+                : 'Projects are created automatically when work orders are registered.'}
+            </p>
+          </div>
+        ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
+            <table className="w-full text-left text-xs border-collapse">
               <thead>
-                <tr className="bg-slate-50/80 border-b border-slate-200 text-[9px] font-black text-slate-500 uppercase tracking-wider">
-                  <th className="py-1.5 px-2 text-center w-8">#</th>
-                  <th className="py-1.5 px-2 w-20">ID</th>
-                  <th className="py-1.5 px-2 min-w-[120px]">Project Name</th>
-                  <th className="py-1.5 px-2">Location</th>
-                  <th className="py-1.5 px-2">Client</th>
-                  <th className="py-1.5 px-2">Cargo</th>
-                  <th className="py-1.5 px-2 text-right">Qty</th>
-                  <th className="py-1.5 px-2">Contract Period</th>
-                  <th className="py-1.5 px-2">Status</th>
-                  <th className="py-1.5 px-2 text-center w-10">Actions</th>
+                <tr className="bg-slate-50/90 border-b border-slate-200 text-slate-500 font-semibold tracking-wider text-[11px] select-none">
+                  <th className="py-4 px-5 w-[140px]">Project ID</th>
+                  <th className="py-4 px-5">Project & Client</th>
+                  <th className="py-4 px-5 w-[190px]">Commodity & Volume</th>
+                  <th className="py-4 px-5 w-[190px]">Location & Route</th>
+                  <th className="py-4 px-5 w-[130px]">Status</th>
+                  <th className="py-4 px-5 text-right w-[110px]">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 text-[11px] font-medium text-slate-700">
-                {filteredProjects.map((prj, idx) => (
-                  <tr key={prj.id} className="bg-white hover:bg-slate-50/80 transition-colors">
-                    <td className="py-1.5 px-2 text-center text-slate-400 font-bold text-[10px]">{idx + 1}</td>
-                    <td className="py-1.5 px-2">
-                      <span className="inline-block px-1.5 py-0.5 bg-slate-100 text-slate-700 font-bold text-[9px] rounded border border-slate-200 tracking-wider">
-                        {prj.id}
-                      </span>
-                    </td>
-                    <td className="py-1.5 px-2">
-                      <div className="flex items-center space-x-1">
-                        <button
+              <tbody className="divide-y divide-slate-100/90 bg-white">
+                {filteredProjects.map((prj) => {
+                  const isActive = prj.status !== 'Completed';
+                  return (
+                    <tr
+                      key={prj.id}
+                      className="hover:bg-slate-50/80 transition-colors group relative"
+                    >
+                      {/* Project ID */}
+                      <td className="py-4 px-5 whitespace-nowrap align-middle">
+                        <div className="flex items-center gap-2.5">
+                          <span
+                            className={`w-1.5 h-7 rounded-full shrink-0 ${
+                              isActive ? 'bg-[#00705a]' : 'bg-blue-600'
+                            }`}
+                          />
+                          <div>
+                            <button
+                              onClick={() => navigate(`/tenant/project-management/${prj.id}`)}
+                              className="font-mono font-bold text-xs bg-slate-100/90 hover:bg-slate-200/90 text-slate-800 px-2.5 py-1 rounded-md border border-slate-200/90 transition-all hover:border-slate-300 inline-flex items-center gap-1 shadow-2xs cursor-pointer group-hover:border-[#00705a]/30"
+                              title="Open Project Workspace"
+                            >
+                              {prj.id}
+                            </button>
+                            <div className="text-[11px] text-slate-400 mt-1 font-medium tabular-nums pl-0.5">
+                              {prj.contractStartDate || 'Active'}
+                            </div>
+                          </div>
+                        </div>
+                      </td>
+
+                      {/* Project & Client */}
+                      <td className="py-4 px-5 align-middle max-w-sm">
+                        <div
                           onClick={() => navigate(`/tenant/project-management/${prj.id}`)}
-                          className="font-bold text-[#1E3A8A] hover:underline text-left focus:outline-none"
+                          className="font-semibold text-slate-900 hover:text-[#00705a] text-[13.5px] tracking-tight cursor-pointer transition-colors leading-snug line-clamp-1"
+                          title={prj.name}
                         >
                           {prj.name}
-                        </button>
-                        {prj.is_pinned && (
-                          <span className="text-[8px] font-bold text-amber-700 bg-amber-50 px-1 py-0.2 rounded border border-amber-200">
-                            PINNED
+                        </div>
+                        <div className="flex items-center gap-2 mt-1 text-[12px] text-slate-500">
+                          <span className="font-medium text-slate-700 flex items-center gap-1">
+                            <Users size={12} className="text-slate-400 shrink-0" />
+                            <span className="truncate max-w-[150px]">{prj.customer || 'Direct Client'}</span>
+                          </span>
+                          {prj.locationBlock && (
+                            <>
+                              <span className="text-slate-300">•</span>
+                              <span className="text-slate-500 truncate max-w-[120px] font-normal">
+                                {prj.locationBlock}
+                              </span>
+                            </>
+                          )}
+                        </div>
+                      </td>
+
+                      {/* Commodity & Volume */}
+                      <td className="py-4 px-5 whitespace-nowrap align-middle">
+                        <div className="font-bold text-slate-800 flex items-center gap-1.5 text-[12.5px] tracking-tight">
+                          <div className="w-5 h-5 rounded-md bg-amber-50 border border-amber-200/70 flex items-center justify-center shrink-0">
+                            <Package size={12} className="text-amber-600" />
+                          </div>
+                          <span className="truncate max-w-[140px]">{prj.commodity || 'Aggregates'}</span>
+                        </div>
+                        {prj.contractQuantity ? (
+                          <div className="text-[11.5px] text-slate-700 font-bold mt-1 tabular-nums flex items-center gap-1">
+                            <span>{Number(prj.contractQuantity).toLocaleString('en-IN')}</span>
+                            <span className="text-[10px] uppercase font-bold text-slate-400 bg-slate-100 px-1.5 py-0.2 rounded border border-slate-200/60">
+                              {prj.contractQuantityUnit || 'MT'}
+                            </span>
+                          </div>
+                        ) : (
+                          <div className="text-[11px] text-slate-400 italic mt-1 font-medium">Open Volume</div>
+                        )}
+                      </td>
+
+                      {/* Location & Route */}
+                      <td className="py-4 px-5 whitespace-nowrap align-middle">
+                        <div className="flex items-center gap-1.5 font-medium text-slate-700 text-xs">
+                          <MapPin size={13} className="text-[#00705a] shrink-0" />
+                          <span className="truncate max-w-[170px]" title={prj.location}>
+                            {prj.location || 'Site Location'}
+                          </span>
+                        </div>
+                      </td>
+
+                      {/* Status */}
+                      <td className="py-4 px-5 whitespace-nowrap align-middle">
+                        {isActive ? (
+                          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-[11px] font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200/80">
+                            <span className="relative flex h-1.5 w-1.5">
+                              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                              <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-emerald-600"></span>
+                            </span>
+                            Active
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-[11px] font-semibold bg-blue-50 text-blue-700 border border-blue-200/80">
+                            <CheckCircle2 size={11} className="text-blue-600 shrink-0" />
+                            Completed
                           </span>
                         )}
-                      </div>
-                      {prj.customFields && Object.keys(prj.customFields).length > 0 && (
-                        <div className="flex flex-wrap gap-1 mt-0.5">
-                          {Object.entries(prj.customFields).map(([k, v]: [string, any]) => (
-                            <span key={k} className="text-[8px] bg-slate-100 text-slate-600 px-1 py-0.2 rounded font-medium border border-slate-200">
-                              <strong>{k}:</strong> {v}
-                            </span>
-                          ))}
-                        </div>
-                      )}
-                      {prj.otherData && <p className="text-[9px] text-slate-400 font-medium">{prj.otherData}</p>}
-                    </td>
-                    <td className="py-1.5 px-2">
-                      <div className="flex items-center space-x-1">
-                        <MapPin size={11} className="text-slate-400 shrink-0" />
-                        <span>{prj.location} {prj.locationBlock ? `(${prj.locationBlock})` : ''}</span>
-                      </div>
-                    </td>
-                    <td className="py-1.5 px-2">
-                      <div className="flex items-center space-x-1">
-                        <Users size={11} className="text-slate-400 shrink-0" />
-                        <span>{prj.customer || 'N/A'}</span>
-                      </div>
-                    </td>
-                    <td className="py-1.5 px-2">
-                      <div className="flex items-center space-x-1">
-                        <Layers size={11} className="text-slate-400 shrink-0" />
-                        <span>{prj.commodity}</span>
-                      </div>
-                    </td>
-                    <td className="py-1.5 px-2 text-right">
-                      <div className="flex items-center justify-end space-x-1">
-                        <Briefcase size={11} className="text-slate-400 shrink-0" />
-                        <span>{prj.contractQuantity ? `${prj.contractQuantity} ${prj.contractQuantityUnit || ''}` : 'N/A'}</span>
-                      </div>
-                    </td>
-                    <td className="py-1.5 px-2 text-slate-500 font-medium">
-                      {prj.contractStartDate ? `${prj.contractStartDate} to ${prj.contractEndDate}` : 'N/A'}
-                    </td>
-                    <td className="py-1.5 px-2">
-                      <span className="px-2 py-0.5 rounded-full text-[9px] font-bold border bg-emerald-50 text-emerald-700 border-emerald-200">
-                        {prj.status}
-                      </span>
-                    </td>
-                    <td className="py-1.5 px-2 text-center relative">
-                      <button 
-                        onClick={() => setOpenMenuId(openMenuId === prj.id ? null : prj.id)}
-                        className="p-1 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded transition-colors"
-                      >
-                        <MoreVertical size={14} />
-                      </button>
-                      {openMenuId === prj.id && (
-                        <div className="absolute right-4 top-10 w-52 bg-white border border-slate-200 rounded-xl shadow-lg z-20 py-1">
-                          <button 
-                            onClick={() => {
-                              setOpenMenuId(null);
-                              navigate(`/tenant/project-management/${prj.id}?tab=corridor`);
-                            }}
-                            className="w-full text-left px-4 py-2 text-xs font-bold text-[#00705a] hover:bg-emerald-50 flex items-center"
+                      </td>
+
+                      {/* Actions */}
+                      <td className="py-4 px-5 text-right whitespace-nowrap align-middle">
+                        <div className="inline-flex items-center gap-1.5 justify-end">
+                          <button
+                            onClick={() => navigate(`/tenant/project-management/${prj.id}`)}
+                            title="Open Project Workspace"
+                            className="p-2 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-xl transition-all border border-transparent hover:border-blue-100 cursor-pointer shadow-2xs hover:shadow-xs"
                           >
-                            <Route size={13} className="mr-2 text-[#00705a]" />
-                            View Operations Corridor
+                            <Eye size={15} />
                           </button>
-                          <button 
-                            onClick={() => {
-                              setOpenMenuId(null);
-                              handleTogglePin(prj.id, prj.is_pinned);
-                            }}
-                            className="w-full text-left px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 flex items-center"
+                          <button
+                            onClick={() => navigate(`/tenant/project-management/${prj.id}?tab=corridor`)}
+                            title="View Operations Corridor"
+                            className="p-2 text-slate-400 hover:text-[#00705a] hover:bg-emerald-50 rounded-xl transition-all border border-transparent hover:border-emerald-100 cursor-pointer shadow-2xs hover:shadow-xs"
                           >
-                            <Pin size={12} className="mr-2 text-slate-400" />
-                            {prj.is_pinned ? 'Unpin from Dashboard' : 'Pin to Dashboard'}
-                          </button>
-                          <button 
-                            onClick={() => {
-                              setOpenMenuId(null);
-                              handleDeleteProject(prj.id);
-                            }}
-                            className="w-full text-left px-4 py-2 text-xs font-semibold text-red-600 hover:bg-red-50 flex items-center"
-                          >
-                            <Trash2 size={12} className="mr-2 text-red-400" />
-                            Delete Project
+                            <Route size={15} />
                           </button>
                         </div>
-                      )}
-                    </td>
-                  </tr>
-                ))}
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
-        </div>
-      )}
-
+        )}
+      </div>
     </div>
   );
 }
 
 function MetricCard({ icon: Icon, label, value, subtext, color }: any) {
   return (
-    <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm flex items-center space-x-4">
-      <div className={`p-3 rounded-xl border ${color} shrink-0`}>
-        <Icon size={24} />
+    <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm flex items-center space-x-3.5">
+      <div className={`p-2.5 rounded-xl border ${color} shrink-0`}>
+        <Icon size={20} />
       </div>
       <div>
-        <p className="text-xs font-black text-slate-400 uppercase tracking-wider">{label}</p>
-        <p className="text-2xl font-black text-slate-900 mt-0.5 leading-none">{value}</p>
-        <p className="text-xs text-slate-400 font-medium mt-1">{subtext}</p>
+        <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">{label}</p>
+        <p className="text-xl font-black text-slate-900 mt-0.5 leading-none">{value}</p>
+        <p className="text-[11px] text-slate-400 font-medium mt-1">{subtext}</p>
       </div>
     </div>
   );

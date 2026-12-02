@@ -332,8 +332,18 @@ export default function TemporaryVehiclesScreen() {
       {/* ── HEADER BAR ────────────────────────────────────────────── */}
       <View style={styles.header}>
         <View style={styles.headerLeft}>
-          <TouchableOpacity onPress={() => navigation.openDrawer()} style={styles.menuBtn}>
-            <Ionicons name="menu-outline" size={26} color="#0F172A" />
+          <TouchableOpacity
+            onPress={() => {
+              if (navigation?.canGoBack && navigation.canGoBack()) {
+                navigation.goBack();
+              } else {
+                navigation.navigate('Dashboard');
+              }
+            }}
+            style={styles.menuBtn}
+            activeOpacity={0.7}
+          >
+            <Ionicons name="chevron-back" size={24} color="#0F172A" />
           </TouchableOpacity>
           <View>
             <Text style={styles.headerTitle}>Temporary Fleet</Text>
@@ -355,7 +365,7 @@ export default function TemporaryVehiclesScreen() {
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
         refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={fetchVehicles} tintColor="#00705a" />
+          <RefreshControl refreshing={refreshing} onRefresh={fetchVehicles} tintColor="#0284C7" />
         }
       >
         {/* ── 4 CALCULATION TILES ──────────────────────────────────── */}
@@ -365,7 +375,7 @@ export default function TemporaryVehiclesScreen() {
             <View style={styles.calcTileHeader}>
               <Text style={styles.calcTileLabel}>Hired Assets</Text>
               <View style={[styles.tileIconBox, { backgroundColor: '#ECFDF5' }]}>
-                <Feather name="truck" size={14} color="#00705a" />
+                <Feather name="truck" size={14} color="#0284C7" />
               </View>
             </View>
             <Text style={styles.calcTileValue}>{summary.totalVehicles}</Text>
@@ -380,10 +390,10 @@ export default function TemporaryVehiclesScreen() {
             <View style={styles.calcTileHeader}>
               <Text style={styles.calcTileLabel}>Running Time</Text>
               <View style={[styles.tileIconBox, { backgroundColor: '#ECFDF5' }]}>
-                <Feather name="clock" size={14} color="#00705a" />
+                <Feather name="clock" size={14} color="#0284C7" />
               </View>
             </View>
-            <Text style={[styles.calcTileValue, { color: '#00705a' }]}>
+            <Text style={[styles.calcTileValue, { color: '#0284C7' }]}>
               {summary.totalRunningHoursFormatted}
             </Text>
             <Text style={styles.calcTileSubtext}>
@@ -418,7 +428,7 @@ export default function TemporaryVehiclesScreen() {
             <Text style={styles.calcTileValue}>
               ₹ {summary.totalCost.toLocaleString('en-IN')}
             </Text>
-            <Text style={[styles.calcTileSubtext, { color: '#00705a', fontWeight: '700' }]}>
+            <Text style={[styles.calcTileSubtext, { color: '#0284C7', fontWeight: '700' }]}>
               Auto-calculated
             </Text>
           </View>
@@ -507,7 +517,7 @@ export default function TemporaryVehiclesScreen() {
 
         {loading ? (
           <View style={styles.loadingBox}>
-            <ActivityIndicator size="small" color="#00705a" />
+            <ActivityIndicator size="small" color="#0284C7" />
             <Text style={styles.loadingText}>Loading temporary fleet...</Text>
           </View>
         ) : vehicles.length === 0 ? (
@@ -527,7 +537,7 @@ export default function TemporaryVehiclesScreen() {
                 {/* Card Top */}
                 <View style={styles.cardTop}>
                   <View style={styles.vehicleIconCircle}>
-                    <Feather name="truck" size={18} color="#00705a" />
+                    <Feather name="truck" size={18} color="#0284C7" />
                   </View>
                   <View style={{ flex: 1, marginLeft: 12 }}>
                     <Text style={styles.vehicleNumber}>{v.vehicleNumber}</Text>
@@ -576,7 +586,7 @@ export default function TemporaryVehiclesScreen() {
 
                 {/* Project Assignment */}
                 <View style={styles.projectStrip}>
-                  <Feather name="map-pin" size={12} color="#00705a" style={{ marginRight: 6 }} />
+                  <Feather name="map-pin" size={12} color="#0284C7" style={{ marginRight: 6 }} />
                   <Text style={styles.projectStripText} numberOfLines={1}>
                     {v.projectName} • {v.worksiteName || 'Site Yard'}
                   </Text>
@@ -593,7 +603,7 @@ export default function TemporaryVehiclesScreen() {
                   <View style={styles.metricDivider} />
                   <View style={styles.metricItem}>
                     <Text style={styles.metricItemLabel}>RUNNING TIME</Text>
-                    <Text style={[styles.metricItemVal, { color: '#00705a' }]}>
+                    <Text style={[styles.metricItemVal, { color: '#0284C7' }]}>
                       ⏱ {formattedTime}
                     </Text>
                   </View>
@@ -903,7 +913,7 @@ export default function TemporaryVehiclesScreen() {
             <ScrollView showsVerticalScrollIndicator={false} style={{ maxHeight: 420 }}>
               {logsLoading ? (
                 <View style={{ padding: 24, alignItems: 'center' }}>
-                  <ActivityIndicator size="small" color="#00705a" />
+                  <ActivityIndicator size="small" color="#0284C7" />
                 </View>
               ) : vehicleLogs.length === 0 ? (
                 <View style={{ padding: 24, alignItems: 'center' }}>
@@ -926,7 +936,7 @@ export default function TemporaryVehiclesScreen() {
                         </Text>
                       </View>
                       <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 6 }}>
-                        <Text style={{ fontSize: 11, color: '#00705a', fontWeight: '800' }}>
+                        <Text style={{ fontSize: 11, color: '#0284C7', fontWeight: '800' }}>
                           ⏱ {rHrs}h {rMins}m running ({log.idleMinutes}m idle)
                         </Text>
                         <Text style={{ fontSize: 11, color: '#64748B', fontWeight: '600' }}>
@@ -995,7 +1005,7 @@ const styles = StyleSheet.create({
   headerAddBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#00705a',
+    backgroundColor: '#0284C7',
     paddingHorizontal: 12,
     paddingVertical: 7,
     borderRadius: 10,
@@ -1136,7 +1146,7 @@ const styles = StyleSheet.create({
   searchBar: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#FFFFFF',
     borderWidth: 1,
     borderColor: '#E2E8F0',
     borderRadius: 12,
@@ -1161,7 +1171,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#F1F5F9',
   },
   chipBtnActive: {
-    backgroundColor: '#00705a',
+    backgroundColor: '#0284C7',
   },
   chipText: {
     fontSize: 11,
@@ -1200,7 +1210,7 @@ const styles = StyleSheet.create({
   emptyBox: {
     padding: 40,
     alignItems: 'center',
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#FFFFFF',
     borderRadius: 16,
     borderWidth: 1,
     borderColor: '#E2E8F0',
@@ -1275,7 +1285,7 @@ const styles = StyleSheet.create({
   },
   cardDetailsGrid: {
     flexDirection: 'row',
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#FFFFFF',
     borderRadius: 10,
     padding: 8,
     marginBottom: 8,
@@ -1303,14 +1313,14 @@ const styles = StyleSheet.create({
   projectStripText: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#00705a',
+    color: '#0284C7',
     flex: 1,
   },
   metricsBox: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#FFFFFF',
     borderRadius: 12,
     paddingVertical: 8,
     paddingHorizontal: 12,
@@ -1349,7 +1359,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#00705a',
+    backgroundColor: '#0284C7',
     borderRadius: 10,
     paddingVertical: 8,
   },
@@ -1417,7 +1427,7 @@ const styles = StyleSheet.create({
     marginTop: 8,
   },
   textInput: {
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#FFFFFF',
     borderWidth: 1,
     borderColor: '#E2E8F0',
     borderRadius: 10,
@@ -1495,7 +1505,7 @@ const styles = StyleSheet.create({
     flex: 2,
     paddingVertical: 10,
     borderRadius: 10,
-    backgroundColor: '#00705a',
+    backgroundColor: '#0284C7',
     alignItems: 'center',
   },
   modalSubmitBtnText: {
@@ -1504,7 +1514,7 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
   },
   historyLogCard: {
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#FFFFFF',
     borderRadius: 12,
     padding: 12,
     borderWidth: 1,

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Outlet, Link, useLocation, useNavigate } from 'react-router-dom';
-import { LayoutDashboard, Users, CreditCard, Settings, Menu, X, LogOut, Package, FileText, Activity, Layers, ChevronRight, Bell, ChevronLeft } from 'lucide-react';
+import { LayoutDashboard, Users, CreditCard, Settings, Menu, X, LogOut, Package, FileText, Activity, Layers, ChevronRight, Bell, ChevronLeft, Sliders } from 'lucide-react';
 import sideIconImg from '../../assets/Side Icon.png';
 
 export default function SaasAdminLayout() {
@@ -23,6 +23,7 @@ export default function SaasAdminLayout() {
     { name: 'Modules', path: '/saas-admin/modules', icon: Layers },
     { name: 'Reports', path: '/saas-admin/reports', icon: FileText },
     { name: 'Audit Logs', path: '/saas-admin/audit-logs', icon: Activity },
+    { name: 'Capture Fields', path: '/saas-admin/capture-fields', icon: Sliders },
     { name: 'Settings', path: '/saas-admin/config', icon: Settings },
   ];
 
@@ -159,8 +160,8 @@ export default function SaasAdminLayout() {
         </header>
 
         {/* Page Content */}
-        <main className="flex-1 overflow-x-hidden overflow-y-auto bg-white p-6 lg:p-10">
-          <div className="max-w-7xl mx-auto">
+        <main className="flex-1 overflow-x-hidden overflow-y-auto bg-slate-50/60 p-3 sm:p-4 md:p-5 lg:p-6">
+          <div className="w-full">
             <Outlet />
           </div>
         </main>

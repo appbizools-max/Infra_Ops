@@ -37,7 +37,7 @@ export default function ModuleComingSoonScreen({ route, navigation }: any) {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#FFFFFF',
   },
   header: {
     flexDirection: 'row',
@@ -52,7 +52,6 @@ const styles = StyleSheet.create({
     marginRight: 16,
   },
   headerTitle: {
-    fontFamily: 'Geist',
     fontSize: 18,
     fontWeight: '700',
     color: '#0F172A',
@@ -73,7 +72,6 @@ const styles = StyleSheet.create({
     marginBottom: 24,
   },
   title: {
-    fontFamily: 'Geist',
     fontSize: 24,
     fontWeight: '800',
     color: '#1E293B',
@@ -81,7 +79,6 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   subtitle: {
-    fontFamily: 'Geist',
     fontSize: 15,
     color: '#64748B',
     textAlign: 'center',

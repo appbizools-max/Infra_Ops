@@ -160,14 +160,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   title: {
-    fontFamily: 'Geist',
     fontSize: 28,
     fontWeight: '800',
     color: '#0F172A',
     marginBottom: 8,
   },
   subtitle: {
-    fontFamily: 'Geist',
     fontSize: 14,
     color: '#64748B',
     marginBottom: 8,
@@ -178,7 +176,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   phoneNumberText: {
-    fontFamily: 'Geist',
     fontSize: 15,
     fontWeight: '700',
     color: '#1E3A8A',
@@ -191,7 +188,6 @@ const styles = StyleSheet.create({
     borderRadius: 12,
   },
   changeBtnText: {
-    fontFamily: 'Geist',
     fontSize: 12,
     fontWeight: '600',
     color: '#3B82F6',
@@ -208,7 +204,6 @@ const styles = StyleSheet.create({
     marginBottom: 32,
   },
   label: {
-    fontFamily: 'Geist',
     fontSize: 13,
     fontWeight: '600',
     color: '#475569',
@@ -217,7 +212,7 @@ const styles = StyleSheet.create({
   inputWrapper: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#FFFFFF',
     borderWidth: 1,
     borderColor: '#E2E8F0',
     borderRadius: 12,
@@ -253,7 +248,6 @@ const styles = StyleSheet.create({
     elevation: 0,
   },
   loginBtnText: {
-    fontFamily: 'Geist',
     fontSize: 16,
     fontWeight: '700',
     color: '#FFFFFF',
@@ -262,13 +256,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   timerText: {
-    fontFamily: 'Geist',
     fontSize: 14,
     color: '#64748B',
     fontWeight: '500',
   },
   resendText: {
-    fontFamily: 'Geist',
     fontSize: 14,
     color: '#1E3A8A',
     fontWeight: '700',

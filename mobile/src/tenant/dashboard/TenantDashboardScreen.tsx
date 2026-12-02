@@ -102,24 +102,18 @@ export default function TenantDashboardScreen({ navigation }: any) {
     <SafeAreaView style={styles.safeArea}>
       <StatusBar style="dark" />
 
-      {/* HEADER */}
+      {/* MINIMAL STRATUM HEADER */}
       <View style={styles.header}>
         <TouchableOpacity onPress={() => navigation.openDrawer()} style={styles.headerMenuBtn}>
-          <Ionicons name="reorder-three-outline" size={32} color="#0F172A" />
+          <Feather name="menu" size={22} color="#0F172A" />
         </TouchableOpacity>
         <View style={styles.headerTitleContainer}>
-          <Text style={styles.headerTitleMain}>InfraOps360</Text>
-          <Text style={styles.headerTitleSub}>Operations. Connected. Efficient.</Text>
+          <Text style={styles.headerTitleMain}>Stratum</Text>
+          <Text style={styles.headerTitleSub}>{profile?.companyName || 'Meridian Infrastructure'}</Text>
         </View>
         <View style={styles.headerRight}>
-          <TouchableOpacity style={styles.iconBtn}>
-            <Ionicons name="search-outline" size={24} color="#0F172A" />
-          </TouchableOpacity>
-          <TouchableOpacity style={styles.iconBtn}>
-            <View style={styles.badgeContainer}>
-              <Text style={styles.badgeText}>3</Text>
-            </View>
-            <Ionicons name="notifications-outline" size={24} color="#0F172A" />
+          <TouchableOpacity style={styles.iconBtn} onPress={() => navigation.navigate('Operations Corridors')}>
+            <Feather name="git-merge" size={18} color="#0284C7" />
           </TouchableOpacity>
           <TouchableOpacity style={styles.avatarBtn} onPress={() => navigation.navigate('Profile')}>
             <Text style={styles.avatarText}>{adminInitials}</Text>
@@ -231,25 +225,13 @@ export default function TenantDashboardScreen({ navigation }: any) {
               />
             );
           })()
-        ) : null}
-
-        {/* TRIAL BANNER */}
-        <LinearGradient colors={['#001538', '#000A1C']} style={styles.trialBanner}>
-          <View style={styles.trialContent}>
-            <View style={styles.shieldIcon}>
-              <Ionicons name="shield-checkmark-outline" size={32} color="#FFFFFF" />
-            </View>
-            <View style={styles.trialTexts}>
-              <Text style={styles.trialTitle}>14-Day Free Trial</Text>
-              <Text style={styles.trialSubtitle}>7 Days Remaining</Text>
-            </View>
-            <TouchableOpacity style={styles.upgradeBtn}>
-              <Text style={styles.upgradeBtnText}>Upgrade Plan</Text>
-              <Ionicons name="arrow-forward" size={16} color="#001538" style={{ marginLeft: 4 }} />
-            </TouchableOpacity>
-          </View>
-        </LinearGradient>
-
+        ) : (
+          <AdminDashboardView 
+            profile={profile || { adminName: 'Operations Director', companyName: 'Meridian Infrastructure' }} 
+            pinnedProjects={pinnedProjects} 
+            navigation={navigation} 
+          />
+        )}
       </ScrollView>
     </SafeAreaView>
   );
@@ -320,14 +302,13 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   headerTitleMain: {
-    fontFamily: 'Geist',
     fontSize: 18,
     fontWeight: '800',
-    color: '#001A4A',
+    color: '#0F172A',
   },
   headerTitleSub: {
-    fontFamily: 'Geist',
     fontSize: 10,
+    fontWeight: '600',
     color: '#64748B',
   },
   headerRight: {
@@ -342,7 +323,7 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: -4,
     right: -4,
-    backgroundColor: '#3B82F6',
+    backgroundColor: '#0284C7',
     borderRadius: 10,
     width: 16,
     height: 16,
@@ -359,7 +340,7 @@ const styles = StyleSheet.create({
     width: 32,
     height: 32,
     borderRadius: 16,
-    backgroundColor: '#001A4A',
+    backgroundColor: '#0F172A',
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -367,24 +348,25 @@ const styles = StyleSheet.create({
     color: '#FFF',
     fontSize: 12,
     fontWeight: '700',
-    fontFamily: 'Geist',
-  },
+    },
   container: {
     flex: 1,
     backgroundColor: '#FFFFFF',
   },
   scrollContent: {
-    padding: 16,
+    padding: 0,
     paddingBottom: 40,
+    backgroundColor: '#FFFFFF',
   },
 
   // Registration Banner
   registrationCard: {
-    backgroundColor: '#F8FAFF',
+    backgroundColor: '#FFFFFF',
     borderRadius: 16,
     padding: 16,
     borderWidth: 1,
     borderColor: '#E2E8F0',
+    marginHorizontal: 16,
     marginBottom: 24,
   },
   regCardTop: {
@@ -411,14 +393,12 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   regTitle: {
-    fontFamily: 'Geist',
     fontSize: 15,
     fontWeight: '800',
     color: '#1E3A8A',
     marginBottom: 4,
   },
   regSubtitle: {
-    fontFamily: 'Geist',
     fontSize: 12,
     color: '#475569',
     lineHeight: 18,
@@ -433,13 +413,11 @@ const styles = StyleSheet.create({
     marginLeft: 12,
   },
   progressPercent: {
-    fontFamily: 'Geist',
     fontSize: 16,
     fontWeight: '800',
     color: '#0F172A',
   },
   progressLabel: {
-    fontFamily: 'Geist',
     fontSize: 10,
     color: '#64748B',
   },
@@ -470,7 +448,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   continueText: {
-    fontFamily: 'Geist',
     fontSize: 13,
     fontWeight: '700',
     color: '#1E3A8A',
@@ -507,14 +484,12 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   metricValue: {
-    fontFamily: 'Geist',
     fontSize: 22,
     fontWeight: '800',
     color: '#0F172A',
     marginBottom: 4,
   },
   metricTitle: {
-    fontFamily: 'Geist',
     fontSize: 12,
     color: '#64748B',
     marginBottom: 12,
@@ -524,7 +499,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   metricStatText: {
-    fontFamily: 'Geist',
     fontSize: 11,
     color: '#94A3B8',
     marginLeft: 4,
@@ -539,13 +513,11 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   sectionTitle: {
-    fontFamily: 'Geist',
     fontSize: 16,
     fontWeight: '800',
     color: '#0F172A',
   },
   viewAllBtn: {
-    fontFamily: 'Geist',
     fontSize: 13,
     fontWeight: '600',
     color: '#1E3A8A',
@@ -569,7 +541,6 @@ const styles = StyleSheet.create({
     marginRight: 12,
   },
   quickActionLabel: {
-    fontFamily: 'Geist',
     fontSize: 11,
     fontWeight: '500',
     color: '#475569',
@@ -605,14 +576,12 @@ const styles = StyleSheet.create({
     marginRight: 8,
   },
   taskTitle: {
-    fontFamily: 'Geist',
     fontSize: 13,
     fontWeight: '700',
     color: '#0F172A',
     marginBottom: 2,
   },
   taskSubtitle: {
-    fontFamily: 'Geist',
     fontSize: 11,
     color: '#64748B',
   },
@@ -626,7 +595,6 @@ const styles = StyleSheet.create({
     borderRadius: 12,
   },
   badgeTextSmall: {
-    fontFamily: 'Geist',
     fontSize: 10,
     fontWeight: '700',
   },
@@ -656,14 +624,12 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   trialTitle: {
-    fontFamily: 'Geist',
     fontSize: 16,
     fontWeight: '800',
     color: '#FFFFFF',
     marginBottom: 4,
   },
   trialSubtitle: {
-    fontFamily: 'Geist',
     fontSize: 13,
     color: '#94A3B8',
   },
@@ -676,7 +642,6 @@ const styles = StyleSheet.create({
     borderRadius: 12,
   },
   upgradeBtnText: {
-    fontFamily: 'Geist',
     fontSize: 13,
     fontWeight: '800',
     color: '#001538',
@@ -709,19 +674,16 @@ const styles = StyleSheet.create({
     marginBottom: 20,
   },
   welcomeTitle: {
-    fontFamily: 'Geist',
     fontSize: 18,
     fontWeight: '800',
     color: '#0F172A',
     marginBottom: 4,
   },
   welcomeSubtitle: {
-    fontFamily: 'Geist',
     fontSize: 12,
     color: '#64748B',
   },
   sectionLabel: {
-    fontFamily: 'Geist',
     fontSize: 12,
     fontWeight: '800',
     color: '#64748B',
@@ -756,7 +718,6 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   dashboardRowLabel: {
-    fontFamily: 'Geist',
     fontSize: 10,
     fontWeight: '800',
     color: '#94A3B8',
@@ -765,7 +726,6 @@ const styles = StyleSheet.create({
     marginBottom: 2,
   },
   dashboardRowValue: {
-    fontFamily: 'Geist',
     fontSize: 14,
     fontWeight: '700',
     color: '#0F172A',
@@ -773,7 +733,6 @@ const styles = StyleSheet.create({
 
   // Pinned Projects Styles
   viewAllText: {
-    fontFamily: 'Geist',
     fontSize: 12,
     fontWeight: '700',
     color: '#2563EB',
@@ -783,7 +742,7 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   pinnedProjectCard: {
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#FFFFFF',
     borderRadius: 16,
     padding: 16,
     borderWidth: 1,
@@ -802,7 +761,6 @@ const styles = StyleSheet.create({
     borderRadius: 6,
   },
   pinnedProjectIdText: {
-    fontFamily: 'Geist',
     fontSize: 10,
     fontWeight: '800',
     color: '#2563EB',
@@ -814,12 +772,10 @@ const styles = StyleSheet.create({
     borderRadius: 6,
   },
   pinnedProjectStatusText: {
-    fontFamily: 'Geist',
     fontSize: 10,
     fontWeight: '800',
   },
   pinnedProjectName: {
-    fontFamily: 'Geist',
     fontSize: 16,
     fontWeight: '800',
     color: '#0F172A',
@@ -830,7 +786,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   pinnedProjectLocation: {
-    fontFamily: 'Geist',
     fontSize: 12,
     fontWeight: '600',
     color: '#64748B',
@@ -838,7 +793,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   emptyPinnedState: {
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#FFFFFF',
     borderRadius: 16,
     borderWidth: 1,
     borderColor: '#E2E8F0',
@@ -859,14 +814,12 @@ const styles = StyleSheet.create({
     borderColor: '#F1F5F9',
   },
   emptyPinnedTitle: {
-    fontFamily: 'Geist',
     fontSize: 14,
     fontWeight: '800',
     color: '#0F172A',
     marginBottom: 4,
   },
   emptyPinnedSub: {
-    fontFamily: 'Geist',
     fontSize: 12,
     fontWeight: '500',
     color: '#64748B',
@@ -881,7 +834,6 @@ const styles = StyleSheet.create({
     borderRadius: 10,
   },
   emptyPinnedBtnText: {
-    fontFamily: 'Geist',
     fontSize: 13,
     fontWeight: '800',
     color: '#FFFFFF',

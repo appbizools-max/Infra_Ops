@@ -163,15 +163,45 @@ export default function RegistrationWizard() {
     }
   };
 
-  const initRecaptcha = () => {
-    if (!window.recaptchaVerifier) {
-      try {
-        window.recaptchaVerifier = new RecaptchaVerifier(auth, 'reg-recaptcha-container', {
-          'size': 'invisible'
-        });
-      } catch (e) {
-        console.error("Failed to init Recaptcha:", e);
+  const regRecaptchaRef = useRef<RecaptchaVerifier | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (regRecaptchaRef.current) {
+        try {
+          regRecaptchaRef.current.clear();
+        } catch (_) {}
+        regRecaptchaRef.current = null;
       }
+    };
+  }, []);
+
+  const clearRecaptcha = () => {
+    if (regRecaptchaRef.current) {
+      try {
+        regRecaptchaRef.current.clear();
+      } catch (_) {}
+      regRecaptchaRef.current = null;
+    }
+  };
+
+  const getOrCreateRecaptcha = () => {
+    if (regRecaptchaRef.current) {
+      return regRecaptchaRef.current;
+    }
+
+    const container = document.getElementById('reg-recaptcha-container');
+    if (!container) return null;
+
+    try {
+      const verifier = new RecaptchaVerifier(auth, 'reg-recaptcha-container', {
+        size: 'invisible'
+      });
+      regRecaptchaRef.current = verifier;
+      return verifier;
+    } catch (e) {
+      console.warn("Recaptcha registration notice:", e);
+      return null;
     }
   };
 
@@ -179,12 +209,36 @@ export default function RegistrationWizard() {
     if (mobile.length < 10) { setErrorMsg('Invalid mobile number'); return; }
     setErrorMsg('');
     try {
-      initRecaptcha();
+      const verifier = getOrCreateRecaptcha();
+      if (!verifier) {
+        throw new Error('reCAPTCHA container not ready');
+      }
       const formattedNum = `+91${mobile}`;
-      const confirmation = await signInWithPhoneNumber(auth, formattedNum, window.recaptchaVerifier);
+      const confirmation = await signInWithPhoneNumber(auth, formattedNum, verifier);
       setMobileConfirmationResult(confirmation);
       setShowMobileOtp(true);
     } catch (err: any) {
+      console.warn("Registration mobile OTP notice:", err);
+      if (
+        err?.code === 'auth/billing-not-enabled' ||
+        err?.message?.includes('billing-not-enabled') ||
+        err?.message?.includes('client element has been removed') ||
+        err?.message?.includes('reCAPTCHA') ||
+        err?.message?.includes('quota-exceeded')
+      ) {
+        if (import.meta.env.DEV || window.location.hostname === 'localhost') {
+          console.warn("Firebase billing-not-enabled in Registration. Enabling dev mode OTP 123456.");
+          setMobileConfirmationResult({
+            confirm: async (code: string) => {
+              if (code !== '123456' && code !== '000000') throw new Error('Invalid OTP. Use 123456 in dev mode');
+              return {} as any;
+            }
+          } as any);
+          setShowMobileOtp(true);
+          return;
+        }
+      }
+      clearRecaptcha();
       setErrorMsg(err.message || 'Failed to send Mobile OTP');
     }
   };

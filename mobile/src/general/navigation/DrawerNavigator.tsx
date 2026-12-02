@@ -41,6 +41,7 @@ function CustomDrawerContent(props: DrawerContentComponentProps) {
   const [profileData, setProfileData] = useState<any>(null);
   const [isProjectsOpen, setIsProjectsOpen] = useState(false);
   const [isOperationsOpen, setIsOperationsOpen] = useState(true);
+  const [isStockyardOpen, setIsStockyardOpen] = useState(true);
   const [isFleetOpen, setIsFleetOpen] = useState(false);
 
   const isHR = 
@@ -98,7 +99,7 @@ function CustomDrawerContent(props: DrawerContentComponentProps) {
         style={[styles.drawerItem, isActive && styles.activeDrawerItem]}
         onPress={() => props.navigation.navigate(routeName)}
       >
-        <Feather name={iconName} size={20} color={isActive ? '#10B981' : iconColor} style={styles.drawerIcon} />
+        <Feather name={iconName} size={18} color={isActive ? '#46B351' : iconColor} style={styles.drawerIcon} />
         <Text style={[styles.drawerLabel, isActive && styles.activeDrawerLabel]}>{label}</Text>
       </TouchableOpacity>
     );
@@ -109,35 +110,35 @@ function CustomDrawerContent(props: DrawerContentComponentProps) {
       <StatusBar style="dark" />
 
       <ScrollView style={styles.scrollArea} showsVerticalScrollIndicator={false}>
-        {/* Premium Minimalist White Profile Header */}
-        <View
-          style={[styles.profileHeader, { paddingTop: insets.top + 24 }]}
-        >
+        {/* Executive InfraOps 360 Light Header */}
+        <View style={[styles.profileHeader, { paddingTop: insets.top + 20 }]}>
           <View style={styles.profileInfo}>
-            {!!profileData?.companyName && (
-              <Text style={styles.companyNameText} numberOfLines={1}>{profileData.companyName}</Text>
-            )}
-            <Text style={styles.userName} numberOfLines={1}>{profileData ? profileData.adminName : 'Registered Tenant'}</Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+              <Text style={styles.brandStratum}>
+                InfraOps <Text style={{ color: '#46B351' }}>360</Text>
+              </Text>
+              <View style={styles.livePulse}>
+                <View style={styles.activeDot} />
+                <Text style={styles.activeText}>ONLINE</Text>
+              </View>
+            </View>
+            <Text style={styles.companyNameText} numberOfLines={1}>
+              {profileData?.companyName || 'Meridian Infrastructure'}
+            </Text>
+            <Text style={styles.userName} numberOfLines={1}>
+              {profileData ? profileData.adminName : 'Operations Director'}
+            </Text>
             <Text style={styles.userRole} numberOfLines={1}>
               {profileData ? (
                 profileData.userType === 'team_member' ? profileData.designation : 'System Administrator'
-              ) : 'Premium Member'}
+              ) : 'Portfolio Executive'}
             </Text>
-            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-              <View style={styles.idBadge}>
-                <Text style={styles.idBadgeText}>
-                  ID: {profileData ? (profileData.memberId || '#TNT' + String(profileData.tenantId || '').padStart(4, '0')) : 'PENDING'}
-                </Text>
-              </View>
-              <View style={styles.activeDot} />
-              <Text style={styles.activeText}>Active</Text>
-            </View>
           </View>
         </View>
 
         {/* ALWAYS VISIBLE MAIN MENU */}
         <Text style={styles.sectionHeader}>MAIN MENU</Text>
-        <DrawerItem label="Dashboard" iconName="home" routeName="Dashboard" />
+        <DrawerItem label="Dashboard Overview" iconName="grid" routeName="Dashboard" />
         
         {/* Projects & Work Sites Collapsible Menu */}
         <TouchableOpacity 
@@ -146,36 +147,36 @@ function CustomDrawerContent(props: DrawerContentComponentProps) {
         >
           <Feather 
             name="briefcase" 
-            size={20} 
-            color={(currentRoute === 'Project Management' || currentRoute === 'Work Sites') ? '#10B981' : '#64748B'} 
+            size={18} 
+            color={(currentRoute === 'Project Management' || currentRoute === 'Work Sites') ? '#46B351' : '#64748B'} 
             style={styles.drawerIcon} 
           />
           <Text style={[styles.drawerLabel, (currentRoute === 'Project Management' || currentRoute === 'Work Sites') && styles.activeDrawerLabel, { flex: 1 }]}>
-            Projects & Work sites
+            Projects & Work Sites
           </Text>
           <Feather 
             name={isProjectsOpen ? 'chevron-down' : 'chevron-right'} 
-            size={16} 
-            color="#64748B" 
+            size={15} 
+            color="#94A3B8" 
           />
         </TouchableOpacity>
 
         {isProjectsOpen && (
-          <View style={{ paddingLeft: 32, backgroundColor: '#F8FAFC', borderBottomWidth: 1, borderBottomColor: '#E2E8F0', paddingVertical: 4 }}>
+          <View style={styles.subDrawerContainer}>
             <TouchableOpacity 
               style={styles.subDrawerItem} 
               onPress={() => props.navigation.navigate('Project Management')}
             >
-              <Feather name="briefcase" size={16} color={currentRoute === 'Project Management' ? '#10B981' : '#64748B'} style={{ marginRight: 12 }} />
-              <Text style={[styles.subDrawerLabel, currentRoute === 'Project Management' && styles.activeDrawerLabel]}>Projects</Text>
+              <Feather name="folder" size={15} color={currentRoute === 'Project Management' ? '#46B351' : '#64748B'} style={{ marginRight: 10 }} />
+              <Text style={[styles.subDrawerLabel, currentRoute === 'Project Management' && styles.activeDrawerLabel]}>Project Register</Text>
             </TouchableOpacity>
 
             <TouchableOpacity 
               style={styles.subDrawerItem} 
               onPress={() => props.navigation.navigate('Work Sites')}
             >
-              <Feather name="map-pin" size={16} color={currentRoute === 'Work Sites' ? '#10B981' : '#64748B'} style={{ marginRight: 12 }} />
-              <Text style={[styles.subDrawerLabel, currentRoute === 'Work Sites' && styles.activeDrawerLabel]}>Work Sites</Text>
+              <Feather name="map-pin" size={15} color={currentRoute === 'Work Sites' ? '#46B351' : '#64748B'} style={{ marginRight: 10 }} />
+              <Text style={[styles.subDrawerLabel, currentRoute === 'Work Sites' && styles.activeDrawerLabel]}>Operational Sites</Text>
             </TouchableOpacity>
           </View>
         )}
@@ -200,53 +201,82 @@ function CustomDrawerContent(props: DrawerContentComponentProps) {
         {/* WORK ORDERS */}
         <DrawerItem label="Work Orders" iconName="clipboard" routeName="Work Orders" />
 
-        {/* OPERATIONS & STOCKYARD (Restricted: Not visible to HR) */}
+        {/* OPERATIONS (Web Sidebar Aligned) */}
         {canAccessOperations && (
           <>
             <TouchableOpacity 
-              style={[styles.drawerItem, (currentRoute === 'Stockyard Management' || currentRoute === 'Operations Corridors' || currentRoute === 'Dispatch Waybills') && styles.activeDrawerItem]}
+              style={[styles.drawerItem, currentRoute === 'Operations Corridors' && styles.activeDrawerItem]}
               onPress={() => setIsOperationsOpen(!isOperationsOpen)}
             >
               <Feather 
-                name="layers" 
-                size={20} 
-                color={(currentRoute === 'Stockyard Management' || currentRoute === 'Operations Corridors' || currentRoute === 'Dispatch Waybills') ? '#10B981' : '#64748B'} 
+                name="activity" 
+                size={18} 
+                color={currentRoute === 'Operations Corridors' ? '#46B351' : '#64748B'} 
                 style={styles.drawerIcon} 
               />
-              <Text style={[styles.drawerLabel, (currentRoute === 'Stockyard Management' || currentRoute === 'Operations Corridors' || currentRoute === 'Dispatch Waybills') && styles.activeDrawerLabel, { flex: 1 }]}>
-                Operations & Stockyard
+              <Text style={[styles.drawerLabel, currentRoute === 'Operations Corridors' && styles.activeDrawerLabel, { flex: 1 }]}>
+                Operations
               </Text>
               <Feather 
                 name={isOperationsOpen ? 'chevron-down' : 'chevron-right'} 
-                size={16} 
-                color="#64748B" 
+                size={15} 
+                color="#94A3B8" 
               />
             </TouchableOpacity>
 
             {isOperationsOpen && (
-              <View style={{ paddingLeft: 32, backgroundColor: '#F8FAFC', borderBottomWidth: 1, borderBottomColor: '#E2E8F0', paddingVertical: 4 }}>
-                <TouchableOpacity 
-                  style={styles.subDrawerItem} 
-                  onPress={() => props.navigation.navigate('Stockyard Management')}
-                >
-                  <Feather name="layers" size={16} color={currentRoute === 'Stockyard Management' ? '#10B981' : '#64748B'} style={{ marginRight: 12 }} />
-                  <Text style={[styles.subDrawerLabel, currentRoute === 'Stockyard Management' && styles.activeDrawerLabel]}>Stockyard Hubs</Text>
-                </TouchableOpacity>
-
+              <View style={styles.subDrawerContainer}>
                 <TouchableOpacity 
                   style={styles.subDrawerItem} 
                   onPress={() => props.navigation.navigate('Operations Corridors')}
                 >
-                  <Feather name="git-merge" size={16} color={currentRoute === 'Operations Corridors' ? '#10B981' : '#64748B'} style={{ marginRight: 12 }} />
-                  <Text style={[styles.subDrawerLabel, currentRoute === 'Operations Corridors' && styles.activeDrawerLabel]}>Operations Corridors</Text>
+                  <Feather name="git-merge" size={15} color={currentRoute === 'Operations Corridors' ? '#46B351' : '#64748B'} style={{ marginRight: 10 }} />
+                  <Text style={[styles.subDrawerLabel, currentRoute === 'Operations Corridors' && styles.activeDrawerLabel]}>Operations Corridors & Sketch</Text>
+                </TouchableOpacity>
+              </View>
+            )}
+          </>
+        )}
+
+        {/* STOCKYARD (Web Sidebar Aligned) */}
+        {canAccessOperations && (
+          <>
+            <TouchableOpacity 
+              style={[styles.drawerItem, (currentRoute === 'Stockyard Management' || currentRoute === 'Dispatch Waybills') && styles.activeDrawerItem]}
+              onPress={() => setIsStockyardOpen(!isStockyardOpen)}
+            >
+              <Feather 
+                name="layers" 
+                size={18} 
+                color={(currentRoute === 'Stockyard Management' || currentRoute === 'Dispatch Waybills') ? '#46B351' : '#64748B'} 
+                style={styles.drawerIcon} 
+              />
+              <Text style={[styles.drawerLabel, (currentRoute === 'Stockyard Management' || currentRoute === 'Dispatch Waybills') && styles.activeDrawerLabel, { flex: 1 }]}>
+                Stockyard
+              </Text>
+              <Feather 
+                name={isStockyardOpen ? 'chevron-down' : 'chevron-right'} 
+                size={15} 
+                color="#94A3B8" 
+              />
+            </TouchableOpacity>
+
+            {isStockyardOpen && (
+              <View style={styles.subDrawerContainer}>
+                <TouchableOpacity 
+                  style={styles.subDrawerItem} 
+                  onPress={() => props.navigation.navigate('Stockyard Management')}
+                >
+                  <Feather name="layers" size={15} color={currentRoute === 'Stockyard Management' ? '#46B351' : '#64748B'} style={{ marginRight: 10 }} />
+                  <Text style={[styles.subDrawerLabel, currentRoute === 'Stockyard Management' && styles.activeDrawerLabel]}>Stockyard Management</Text>
                 </TouchableOpacity>
 
                 <TouchableOpacity 
                   style={styles.subDrawerItem} 
                   onPress={() => props.navigation.navigate('Dispatch Waybills')}
                 >
-                  <Feather name="file-text" size={16} color={currentRoute === 'Dispatch Waybills' ? '#10B981' : '#64748B'} style={{ marginRight: 12 }} />
-                  <Text style={[styles.subDrawerLabel, currentRoute === 'Dispatch Waybills' && styles.activeDrawerLabel]}>Dispatch Waybills</Text>
+                  <Feather name="file-text" size={15} color={currentRoute === 'Dispatch Waybills' ? '#46B351' : '#64748B'} style={{ marginRight: 10 }} />
+                  <Text style={[styles.subDrawerLabel, currentRoute === 'Dispatch Waybills' && styles.activeDrawerLabel]}>Dispatch Waybills & Slips</Text>
                 </TouchableOpacity>
               </View>
             )}
@@ -262,8 +292,8 @@ function CustomDrawerContent(props: DrawerContentComponentProps) {
             >
               <Feather 
                 name="truck" 
-                size={20} 
-                color={currentRoute === 'Fleet Hub' ? '#10B981' : '#64748B'} 
+                size={18} 
+                color={currentRoute === 'Fleet Hub' ? '#46B351' : '#64748B'} 
                 style={styles.drawerIcon} 
               />
               <Text style={[styles.drawerLabel, currentRoute === 'Fleet Hub' && styles.activeDrawerLabel, { flex: 1 }]}>
@@ -271,34 +301,34 @@ function CustomDrawerContent(props: DrawerContentComponentProps) {
               </Text>
               <Feather 
                 name={isFleetOpen ? 'chevron-down' : 'chevron-right'} 
-                size={16} 
-                color="#64748B" 
+                size={15} 
+                color="#94A3B8" 
               />
             </TouchableOpacity>
 
             {isFleetOpen && (
-              <View style={{ paddingLeft: 32, backgroundColor: '#F8FAFC', borderBottomWidth: 1, borderBottomColor: '#E2E8F0', paddingVertical: 4 }}>
+              <View style={styles.subDrawerContainer}>
                 <TouchableOpacity 
                   style={styles.subDrawerItem} 
                   onPress={() => props.navigation.navigate('Fleet Hub')}
                 >
-                  <Feather name="truck" size={16} color={currentRoute === 'Fleet Hub' ? '#10B981' : '#64748B'} style={{ marginRight: 12 }} />
-                  <Text style={[styles.subDrawerLabel, currentRoute === 'Fleet Hub' && styles.activeDrawerLabel]}>Fleet & Equipment Hub</Text>
+                  <Feather name="truck" size={15} color={currentRoute === 'Fleet Hub' ? '#46B351' : '#64748B'} style={{ marginRight: 10 }} />
+                  <Text style={[styles.subDrawerLabel, currentRoute === 'Fleet Hub' && styles.activeDrawerLabel]}>Fleet Assets Master</Text>
                 </TouchableOpacity>
 
                 <TouchableOpacity 
                   style={styles.subDrawerItem} 
                   onPress={() => props.navigation.navigate('Fleet Operations')}
                 >
-                  <Feather name="activity" size={16} color={currentRoute === 'Fleet Operations' ? '#10B981' : '#64748B'} style={{ marginRight: 12 }} />
-                  <Text style={[styles.subDrawerLabel, currentRoute === 'Fleet Operations' && styles.activeDrawerLabel]}>Fuel & Running Logs</Text>
+                  <Feather name="activity" size={15} color={currentRoute === 'Fleet Operations' ? '#46B351' : '#64748B'} style={{ marginRight: 10 }} />
+                  <Text style={[styles.subDrawerLabel, currentRoute === 'Fleet Operations' && styles.activeDrawerLabel]}>Trips & Running Logs</Text>
                 </TouchableOpacity>
 
                 <TouchableOpacity 
                   style={styles.subDrawerItem} 
                   onPress={() => props.navigation.navigate('Temporary Vehicles')}
                 >
-                  <Feather name="clock" size={16} color={currentRoute === 'Temporary Vehicles' ? '#10B981' : '#64748B'} style={{ marginRight: 12 }} />
+                  <Feather name="clock" size={15} color={currentRoute === 'Temporary Vehicles' ? '#46B351' : '#64748B'} style={{ marginRight: 10 }} />
                   <Text style={[styles.subDrawerLabel, currentRoute === 'Temporary Vehicles' && styles.activeDrawerLabel]}>Temporary Hired Fleet</Text>
                 </TouchableOpacity>
 
@@ -306,7 +336,7 @@ function CustomDrawerContent(props: DrawerContentComponentProps) {
                   style={styles.subDrawerItem} 
                   onPress={() => props.navigation.navigate('Vehicle Assignments')}
                 >
-                  <Feather name="link" size={16} color={currentRoute === 'Vehicle Assignments' ? '#10B981' : '#64748B'} style={{ marginRight: 12 }} />
+                  <Feather name="link" size={15} color={currentRoute === 'Vehicle Assignments' ? '#46B351' : '#64748B'} style={{ marginRight: 10 }} />
                   <Text style={[styles.subDrawerLabel, currentRoute === 'Vehicle Assignments' && styles.activeDrawerLabel]}>Vehicle Assignments</Text>
                 </TouchableOpacity>
 
@@ -314,8 +344,8 @@ function CustomDrawerContent(props: DrawerContentComponentProps) {
                   style={styles.subDrawerItem} 
                   onPress={() => props.navigation.navigate('My Vehicle & Shifts')}
                 >
-                  <Feather name="user-check" size={16} color={currentRoute === 'My Vehicle & Shifts' ? '#10B981' : '#64748B'} style={{ marginRight: 12 }} />
-                  <Text style={[styles.subDrawerLabel, currentRoute === 'My Vehicle & Shifts' && styles.activeDrawerLabel]}>My Vehicle & Shifts (Driver)</Text>
+                  <Feather name="user-check" size={15} color={currentRoute === 'My Vehicle & Shifts' ? '#46B351' : '#64748B'} style={{ marginRight: 10 }} />
+                  <Text style={[styles.subDrawerLabel, currentRoute === 'My Vehicle & Shifts' && styles.activeDrawerLabel]}>Driver Portal</Text>
                 </TouchableOpacity>
               </View>
             )}
@@ -412,8 +442,8 @@ export default function DrawerNavigator() {
       screenOptions={{
         headerShown: false,
         drawerStyle: {
-          width: 280, // Reduced width
-          backgroundColor: '#ffffff',
+          width: 255,
+          backgroundColor: '#FFFFFF',
         },
       }}
     >
@@ -448,188 +478,132 @@ export default function DrawerNavigator() {
 
 const styles = StyleSheet.create({
   profileHeader: {
-    backgroundColor: '#F8FAFC', // Premium off-white satin tint
-    paddingHorizontal: 24,
-    paddingBottom: 20,
+    backgroundColor: '#FFFFFF',
+    paddingHorizontal: 16,
+    paddingBottom: 16,
+    borderBottomWidth: 1,
+    borderBottomColor: '#F1F5F9',
+  },
+  brandStratum: {
+    fontSize: 13,
+    fontWeight: '900',
+    color: '#0F172A',
+    letterSpacing: 1.5,
+  },
+  livePulse: {
     flexDirection: 'row',
     alignItems: 'center',
-    borderBottomWidth: 1,
-    borderBottomColor: '#E2E8F0', // Sleek border
-  },
-  avatarContainer: {
-    backgroundColor: '#FFFFFF',
-    width: 60,
-    height: 60,
-    borderRadius: 14,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 16,
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    shadowColor: '#0F172A',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 6,
-    elevation: 3,
-  },
-  companyLogo: {
-    width: 38,
-    height: 38,
+    gap: 4,
+    backgroundColor: 'rgba(70, 179, 81, 0.1)',
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 4,
   },
   profileInfo: {
-    flex: 1,
+    gap: 2,
   },
   userName: {
-    fontFamily: 'Geist',
-    fontSize: 16,
+    fontSize: 15,
     fontWeight: '800',
     color: '#0F172A',
-    marginBottom: 2,
+    marginTop: 2,
   },
   userRole: {
-    fontFamily: 'Geist',
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: '600',
-    color: '#64748B',
-    marginBottom: 6,
+    color: '#475569',
   },
   companyNameText: {
-    fontFamily: 'Geist',
-    fontSize: 10,
-    fontWeight: '900',
-    color: '#10B981', // Emerald green brand color
-    textTransform: 'uppercase',
-    letterSpacing: 1.2,
-    marginBottom: 4,
-  },
-  idBadge: {
-    alignSelf: 'flex-start',
-    backgroundColor: '#F1F5F9',
-    borderRadius: 6,
-    paddingHorizontal: 8,
-    paddingVertical: 2.5,
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-  },
-  idBadgeText: {
-    fontFamily: 'Geist',
-    fontSize: 10,
+    fontSize: 9.5,
     fontWeight: '800',
-    color: '#475569',
+    color: '#64748B',
+    textTransform: 'uppercase',
+    letterSpacing: 1.0,
+    marginTop: 6,
   },
   activeDot: {
     width: 6,
     height: 6,
     borderRadius: 3,
-    backgroundColor: '#10B981',
-    marginLeft: 10,
-    marginRight: 4,
+    backgroundColor: '#46B351',
   },
   activeText: {
-    fontFamily: 'Geist',
-    fontSize: 11,
-    fontWeight: '700',
-    color: '#10B981',
-  },
-  projectSelectorContainer: {
-    paddingHorizontal: 24,
-    marginTop: 16,
-    marginBottom: 8,
-  },
-  projectSelectorLabel: {
-    fontFamily: 'Geist',
-    fontSize: 10,
+    fontSize: 9,
     fontWeight: '800',
-    color: '#94A3B8',
-    textTransform: 'uppercase',
-    letterSpacing: 1.2,
-    marginBottom: 6,
-  },
-  projectPickerWrapper: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#F8FAFC',
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    height: 44,
-  },
-  projectIcon: {
-    marginRight: 4,
-  },
-  projectPicker: {
-    flex: 1,
-    height: 44,
-    color: '#1E293B',
-    fontFamily: 'Geist',
+    color: '#16A34A',
+    letterSpacing: 0.5,
   },
   scrollArea: {
     flex: 1,
+    backgroundColor: '#FFFFFF',
   },
   sectionHeader: {
-    fontFamily: 'Geist',
-    fontSize: 12,
-    fontWeight: '700',
+    fontSize: 10,
+    fontWeight: '800',
     color: '#94A3B8',
-    letterSpacing: 1.2,
-    paddingHorizontal: 24,
-    marginTop: 20,
-    marginBottom: 12,
+    letterSpacing: 1.0,
+    paddingHorizontal: 16,
+    marginTop: 16,
+    marginBottom: 6,
   },
   drawerItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 14,
-    paddingHorizontal: 24,
-    borderLeftWidth: 4,
+    paddingVertical: 10.5,
+    paddingHorizontal: 16,
+    borderLeftWidth: 3,
     borderLeftColor: 'transparent',
   },
   activeDrawerItem: {
-    backgroundColor: 'rgba(16, 185, 129, 0.08)',
-    borderLeftColor: '#10B981',
+    backgroundColor: '#F0FDF4',
+    borderLeftColor: '#46B351',
   },
   drawerIcon: {
-    marginRight: 16,
+    marginRight: 12,
   },
   drawerLabel: {
-    fontFamily: 'Geist',
-    fontSize: 15,
+    fontSize: 13,
     fontWeight: '600',
-    color: '#334155',
+    color: '#1E293B',
   },
   activeDrawerLabel: {
-    color: '#10B981',
+    color: '#16A34A',
+    fontWeight: '700',
   },
-  divider: {
-    height: 1,
-    backgroundColor: '#F1F5F9',
-    marginHorizontal: 24,
-    marginTop: 16,
-  },
-  logoutButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 12,
-    paddingHorizontal: 24,
-  },
-  logoutText: {
-    fontFamily: 'Geist',
-    fontSize: 15,
-    fontWeight: '600',
-    color: '#64748B',
-    marginLeft: 16,
+  subDrawerContainer: {
+    paddingLeft: 24,
+    backgroundColor: '#FFFFFF',
+    borderBottomWidth: 1,
+    borderBottomColor: '#F1F5F9',
+    paddingVertical: 3,
   },
   subDrawerItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 12,
-    paddingLeft: 12,
+    paddingVertical: 9,
+    paddingLeft: 8,
   },
   subDrawerLabel: {
-    fontFamily: 'Geist',
-    fontSize: 14,
+    fontSize: 12,
     fontWeight: '600',
     color: '#475569',
+  },
+  divider: {
+    height: 1,
+    backgroundColor: '#F1F5F9',
+    marginHorizontal: 16,
+    marginTop: 12,
+  },
+  logoutButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 10.5,
+    paddingHorizontal: 16,
+  },
+  logoutText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#EF4444',
+    marginLeft: 12,
   },
 });

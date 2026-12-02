@@ -432,17 +432,17 @@ const styles = StyleSheet.create({
   editButton: {
     padding: 6,
   },
-  title: { fontFamily: 'Geist', fontSize: 18, fontWeight: '800', color: '#0F172A' },
+  title: { fontSize: 18, fontWeight: '800', color: '#0F172A' },
   content: { flex: 1, backgroundColor: '#FAFAFA' },
   scrollContent: { padding: 16, paddingBottom: 40 },
   loadingContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#FAFAFA' },
   errorContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 32, backgroundColor: '#FAFAFA' },
-  errorTitle: { fontFamily: 'Geist', fontSize: 20, fontWeight: '800', color: '#0F172A', marginTop: 16, marginBottom: 8 },
-  errorSubtitle: { fontFamily: 'Geist', fontSize: 14, color: '#64748B', textAlign: 'center', marginBottom: 24 },
+  errorTitle: { fontSize: 20, fontWeight: '800', color: '#0F172A', marginTop: 16, marginBottom: 8 },
+  errorSubtitle: { fontSize: 14, color: '#64748B', textAlign: 'center', marginBottom: 24 },
   retryButton: { backgroundColor: '#1E3A8A', paddingHorizontal: 24, paddingVertical: 12, borderRadius: 12 },
-  retryText: { fontFamily: 'Geist', fontSize: 15, fontWeight: '700', color: '#ffffff' },
+  retryText: { fontSize: 15, fontWeight: '700', color: '#ffffff' },
   actionButton: { backgroundColor: '#1E3A8A', paddingHorizontal: 24, paddingVertical: 12, borderRadius: 12, marginTop: 8 },
-  actionButtonText: { fontFamily: 'Geist', fontSize: 15, fontWeight: '700', color: '#ffffff' },
+  actionButtonText: { fontSize: 15, fontWeight: '700', color: '#ffffff' },
 
   profileHeader: { alignItems: 'center', marginBottom: 24, marginTop: 8 },
   avatar: {
@@ -456,11 +456,10 @@ const styles = StyleSheet.create({
     borderWidth: 3,
     borderColor: '#DBEAFE',
   },
-  avatarText: { fontFamily: 'Geist', fontSize: 32, fontWeight: '800', color: '#1E3A8A' },
-  name: { fontFamily: 'Geist', fontSize: 22, fontWeight: '800', color: '#0F172A', marginBottom: 4 },
-  designation: { fontFamily: 'Geist', fontSize: 15, color: '#64748B', marginBottom: 8 },
+  avatarText: { fontSize: 32, fontWeight: '800', color: '#1E3A8A' },
+  name: { fontSize: 22, fontWeight: '800', color: '#0F172A', marginBottom: 4 },
+  designation: { fontSize: 15, color: '#64748B', marginBottom: 8 },
   companyBadge: {
-    fontFamily: 'Geist',
     fontSize: 12,
     fontWeight: '700',
     color: '#1E3A8A',
@@ -469,7 +468,7 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
     borderRadius: 16,
   },
-  sectionLabel: { fontFamily: 'Geist', fontSize: 12, fontWeight: '800', color: '#64748B', textTransform: 'uppercase', marginBottom: 8, marginTop: 16 },
+  sectionLabel: { fontSize: 12, fontWeight: '800', color: '#64748B', textTransform: 'uppercase', marginBottom: 8, marginTop: 16 },
   infoCard: {
     backgroundColor: '#FFFFFF',
     borderRadius: 16,
@@ -486,15 +485,14 @@ const styles = StyleSheet.create({
   infoRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: '#F8FAFC' },
   rowIcon: { marginRight: 16 },
   rowTextContainer: { flex: 1 },
-  rowLabel: { fontFamily: 'Geist', fontSize: 10, color: '#94A3B8', textTransform: 'uppercase', marginBottom: 2 },
-  rowValue: { fontFamily: 'Geist', fontSize: 14, color: '#334155', fontWeight: '600' },
+  rowLabel: { fontSize: 10, color: '#94A3B8', textTransform: 'uppercase', marginBottom: 2 },
+  rowValue: { fontSize: 14, color: '#334155', fontWeight: '600' },
 
   // Edit form specific styles
   editForm: {
     marginTop: 8,
   },
   textInput: {
-    fontFamily: 'Geist',
     fontSize: 14,
     color: '#334155',
     fontWeight: '600',
@@ -522,7 +520,6 @@ const styles = StyleSheet.create({
     marginRight: 8,
   },
   cancelButtonText: {
-    fontFamily: 'Geist',
     fontSize: 14,
     fontWeight: '700',
     color: '#475569',
@@ -532,7 +529,6 @@ const styles = StyleSheet.create({
     marginLeft: 8,
   },
   saveButtonText: {
-    fontFamily: 'Geist',
     fontSize: 14,
     fontWeight: '700',
     color: '#FFFFFF',
@@ -565,7 +561,6 @@ const styles = StyleSheet.create({
     width: '100%',
   },
   pickerTextInput: {
-    fontFamily: 'Geist',
     fontSize: 14,
     color: '#334155',
     fontWeight: '600',

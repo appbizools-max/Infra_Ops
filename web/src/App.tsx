@@ -4,6 +4,7 @@ import AdminLoginPage from './app/auth/AdminLoginPage';
 import SaasAdminLayout from './pages/saas-admin/SaasAdminLayout';
 import SaasAdminDashboard from './pages/saas-admin/Dashboard';
 import ConfigPage from './pages/saas-admin/ConfigPage';
+import SaasCaptureFieldsPage from './pages/saas-admin/SaasCaptureFieldsPage';
 import TenantsPage from './app/saas-admin/tenants/TenantsPage';
 import VendorsPage from './app/saas-admin/vendors/VendorsPage';
 import PlansManagementPage from './app/saas-admin/plans/PlansManagementPage';
@@ -30,12 +31,12 @@ import StockyardPage from './pages/tenant/stockyard/StockyardPage';
 import OperationsCorridorsPage from './pages/tenant/operations-corridors/OperationsCorridorsPage';
 import DispatchWaybillsPage from './pages/tenant/dispatch-waybills/DispatchWaybillsPage';
 import OperationsHubPage from './pages/tenant/operations/OperationsHubPage';
-import NewOperationPage from './pages/tenant/operations/NewOperationPage';
 import OperationApprovalsPage from './pages/tenant/operations/OperationApprovalsPage';
 import HRPage from './pages/tenant/hr/HRPage';
 import DivisionsPage from './pages/tenant/divisions/DivisionsPage';
 import DepartmentsPage from './pages/tenant/departments/DepartmentsPage';
 import RolesPage from './pages/tenant/roles/RolesPage';
+import CaptureFieldsPage from './pages/tenant/roles/CaptureFieldsPage';
 import ComingSoon from './pages/tenant/ComingSoon';
 import AttendanceTrackerPage from './pages/tenant/hr/AttendanceTrackerPage';
 import { AuthProvider, useAuth } from './context/AuthContext';
@@ -113,6 +114,7 @@ function App() {
             <Route path="modules" element={<ModulesPage />} />
             <Route path="reports" element={<ReportsPage />} />
             <Route path="audit-logs" element={<AuditLogsPage />} />
+            <Route path="capture-fields" element={<SaasCaptureFieldsPage />} />
             <Route path="config" element={<ConfigPage />} />
             <Route index element={<Navigate to="/saas-admin/dashboard" replace />} />
             <Route path="*" element={<Navigate to="/saas-admin/dashboard" replace />} />
@@ -186,6 +188,11 @@ function App() {
                 <RolesPage />
               </RoleGuard>
             } />
+            <Route path="roles/capture-fields" element={
+              <RoleGuard allowedRoles={['admin', 'hr']}>
+                <CaptureFieldsPage />
+              </RoleGuard>
+            } />
             <Route path="accounts-ledgers" element={
               <RoleGuard allowedRoles={['admin', 'accountant', 'finance']}>
                 <AccountsLedgersPage />
@@ -197,11 +204,7 @@ function App() {
                 <OperationsHubPage />
               </RoleGuard>
             } />
-            <Route path="operations/new" element={
-              <RoleGuard allowedRoles={['admin', 'operations', 'logistics', 'project', 'site', 'pm']}>
-                <NewOperationPage />
-              </RoleGuard>
-            } />
+            <Route path="operations/new" element={<Navigate to="/tenant/operations-corridors?action=new" replace />} />
             <Route path="operations/approvals" element={
               <RoleGuard allowedRoles={['admin', 'operations', 'logistics', 'project', 'site', 'pm']}>
                 <OperationApprovalsPage />

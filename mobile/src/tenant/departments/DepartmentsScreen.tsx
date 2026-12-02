@@ -415,7 +415,7 @@ export default function DepartmentsScreen() {
         </View>
         <View style={styles.kpiDivider} />
         <View style={styles.kpiItem}>
-          <Text style={[styles.kpiVal, { color: '#4F46E5' }]}>{totalRoles}</Text>
+          <Text style={[styles.kpiVal, { color: '#0284C7' }]}>{totalRoles}</Text>
           <Text style={styles.kpiLbl}>ROLES</Text>
         </View>
         <View style={styles.kpiDivider} />
@@ -715,7 +715,7 @@ export default function DepartmentsScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#FFFFFF',
   },
   topHeader: {
     flexDirection: 'row',
@@ -996,7 +996,7 @@ const styles = StyleSheet.create({
     letterSpacing: 0.5,
   },
   inlineAddCard: {
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#FFFFFF',
     borderWidth: 1,
     borderColor: '#E2E8F0',
     borderRadius: 10,
@@ -1035,7 +1035,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#FFFFFF',
     paddingHorizontal: 12,
     paddingVertical: 10,
     borderRadius: 10,
@@ -1078,7 +1078,7 @@ const styles = StyleSheet.create({
     letterSpacing: 0.5,
   },
   textInput: {
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#FFFFFF',
     borderWidth: 1,
     borderColor: '#E2E8F0',
     borderRadius: 10,

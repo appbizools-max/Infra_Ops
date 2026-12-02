@@ -44,8 +44,8 @@ const styles = StyleSheet.create({
     marginRight: 12,
     marginLeft: -8,
   },
-  title: { fontFamily: 'Geist', fontSize: 24, fontWeight: '800', color: '#ffffff' },
+  title: { fontSize: 24, fontWeight: '800', color: '#ffffff' },
   content: { flex: 1, padding: 20, alignItems: 'center', justifyContent: 'center' },
-  emptyTitle: { fontFamily: 'Geist', fontSize: 18, fontWeight: '700', color: '#a3a3a3', marginBottom: 8 },
-  emptyText: { fontFamily: 'Geist', fontSize: 14, color: '#737373', textAlign: 'center', lineHeight: 20, paddingHorizontal: 20 }
+  emptyTitle: { fontSize: 18, fontWeight: '700', color: '#a3a3a3', marginBottom: 8 },
+  emptyText: { fontSize: 14, color: '#737373', textAlign: 'center', lineHeight: 20, paddingHorizontal: 20 }
 });

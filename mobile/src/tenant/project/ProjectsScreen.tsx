@@ -1,7 +1,20 @@
-import React, { useState } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, FlatList, Platform, Modal, TextInput, ScrollView, KeyboardAvoidingView, Keyboard, TouchableWithoutFeedback, RefreshControl, ActivityIndicator, Alert } from 'react-native';
+import React, { useState, useEffect, useCallback } from 'react';
+import {
+  View,
+  Text,
+  StyleSheet,
+  TouchableOpacity,
+  FlatList,
+  Platform,
+  TextInput,
+  ScrollView,
+  RefreshControl,
+  ActivityIndicator,
+  BackHandler,
+  StatusBar
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Feather } from '@expo/vector-icons';
+import { Feather, Ionicons } from '@expo/vector-icons';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { DrawerNavigationProp } from '@react-navigation/drawer';
 import { getAuth } from '@react-native-firebase/auth';
@@ -21,7 +34,7 @@ interface Project {
   otherData?: string;
   status: 'Active' | 'Completed' | 'Planning' | 'On Hold';
   is_pinned?: boolean;
-  customFields?: any;
+  customFields?: Record<string, any>;
 }
 
 export default function ProjectsScreen() {
@@ -31,45 +44,43 @@ export default function ProjectsScreen() {
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [refreshing, setRefreshing] = useState(false);
-  const [sortBy, setSortBy] = useState<'latest' | 'oldest'>('latest');
- 
-  // Modal & Form States
-  const [isModalOpen, setIsModalOpen] = useState(false);
-  const [name, setName] = useState('');
-  const [location, setLocation] = useState('');
-  const [locationBlock, setLocationBlock] = useState('North Block');
-  const [customLocationBlock, setCustomLocationBlock] = useState('');
-  const [customer, setCustomer] = useState('');
-  const [commodity, setCommodity] = useState('Coal');
-  const [customCommodity, setCustomCommodity] = useState('');
-  const [contractQuantity, setContractQuantity] = useState('');
-  const [contractQuantityUnit, setContractQuantityUnit] = useState('Tons');
-  const [customQuantityUnit, setCustomQuantityUnit] = useState('');
-  const [contractStartDate, setContractStartDate] = useState('');
-  const [contractEndDate, setContractEndDate] = useState('');
-  const [otherData, setOtherData] = useState('');
- 
-  // Dynamic Fields Config States
-  const [formConfig, setFormConfig] = useState<any[]>([]);
-  const [customFieldValues, setCustomFieldValues] = useState<Record<string, string>>({});
- 
-  const isFieldVisible = (key: string) => {
-    const cfg = formConfig.find(f => f.fieldKey === key);
-    return cfg ? !cfg.isHidden : true;
-  };
- 
-  const isFieldRequired = (key: string) => {
-    const cfg = formConfig.find(f => f.fieldKey === key);
-    return cfg ? cfg.isRequired : false;
-  };
+  const [statusTab, setStatusTab] = useState<'ALL' | 'ACTIVE' | 'COMPLETED'>('ALL');
+  const [selectedProject, setSelectedProject] = useState<Project | null>(null);
+  const [projectDetail, setProjectDetail] = useState<any>(null);
+  const [detailTab, setDetailTab] = useState<'overview' | 'corridor' | 'financials'>('overview');
 
-  // Dropdown Menu State
-  const [openMenuId, setOpenMenuId] = useState<string | null>(null);
- 
-  const [showCommoditySelector, setShowCommoditySelector] = useState(false);
-  const [showBlockSelector, setShowBlockSelector] = useState(false);
-  const [showUnitSelector, setShowUnitSelector] = useState(false);
- 
+  // Hardware Back Button on Android to close full-screen details view
+  useEffect(() => {
+    const backAction = () => {
+      if (selectedProject) {
+        setSelectedProject(null);
+        setDetailTab('overview');
+        return true;
+      }
+      return false;
+    };
+    const backHandler = BackHandler.addEventListener('hardwareBackPress', backAction);
+    return () => backHandler.remove();
+  }, [selectedProject]);
+
+  // Fetch live extra details (corridors, transactions, work order) when a project is selected
+  useEffect(() => {
+    if (!selectedProject) {
+      setProjectDetail(null);
+      return;
+    }
+    let isMounted = true;
+    fetch(`${BASE_URL}/api/tenant/project/${selectedProject.id}`)
+      .then(res => (res.ok ? res.json() : null))
+      .then(data => {
+        if (isMounted && data) setProjectDetail(data);
+      })
+      .catch(err => console.log('Could not fetch extra project details', err));
+    return () => {
+      isMounted = false;
+    };
+  }, [selectedProject?.id]);
+
   const fetchProjects = async () => {
     const user = getAuth().currentUser;
     if (!user) {
@@ -88,742 +99,663 @@ export default function ProjectsScreen() {
       setLoading(false);
     }
   };
- 
-  const fetchFormConfig = async () => {
-    try {
-      const res = await fetch(`${BASE_URL}/api/admin/form-config/project`);
-      if (res.ok) {
-        const data = await res.json();
-        setFormConfig(data);
-      }
-    } catch (err) {
-      console.error('Error fetching form config:', err);
-    }
-  };
 
   useFocusEffect(
-    React.useCallback(() => {
+    useCallback(() => {
       fetchProjects();
-      fetchFormConfig();
     }, [])
   );
- 
-  const filteredProjects = projects
-    .filter(prj => {
-      const matchesSearch = prj.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        prj.location.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        prj.locationBlock.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        prj.customer.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        prj.commodity.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        (prj.contractQuantityUnit && prj.contractQuantityUnit.toLowerCase().includes(searchQuery.toLowerCase())) ||
-        (prj.customFields && JSON.stringify(prj.customFields).toLowerCase().includes(searchQuery.toLowerCase()));
-      return matchesSearch;
-    })
-    .sort((a, b) => {
-      if (sortBy === 'latest') {
-        return b.id.localeCompare(a.id);
-      } else {
-        return a.id.localeCompare(b.id);
-      }
-    });
- 
-  const getStatusColor = (status: Project['status']) => {
-    switch (status) {
-      case 'Active': return '#10B981';
-      case 'Completed': return '#3B82F6';
-      case 'Planning': return '#F59E0B';
-      case 'On Hold': return '#EF4444';
-    }
-  };
- 
+
   const onRefresh = async () => {
     setRefreshing(true);
     await fetchProjects();
-    await fetchFormConfig();
     setRefreshing(false);
   };
- 
-  const handleSave = async () => {
-    Keyboard.dismiss();
-    const user = getAuth().currentUser;
-    if (!user) {
-      alert('You must be logged in to create a project.');
-      return;
-    }
 
-    // Validate Default Fields dynamically
-    const fieldsToValidate = [
-      { key: 'name', val: name, label: 'Project Name' },
-      { key: 'location', val: location, label: 'Project Location' },
-      { key: 'locationBlock', val: locationBlock === 'Add New' ? customLocationBlock : locationBlock, label: 'Location Block / Phase' },
-      { key: 'customer', val: customer, label: 'Client / Customer' },
-      { key: 'commodity', val: commodity === 'Add New' ? customCommodity : commodity, label: 'Cargo / Commodity' },
-      { key: 'contractQuantity', val: contractQuantity, label: 'Quantity' },
-      { key: 'contractQuantityUnit', val: contractQuantityUnit === 'Add New' ? customQuantityUnit : contractQuantityUnit, label: 'Quantity Unit' },
-      { key: 'contractStartDate', val: contractStartDate, label: 'Start Date' },
-      { key: 'contractEndDate', val: contractEndDate, label: 'End Date' },
-      { key: 'otherData', val: otherData, label: 'Remarks / Other Data' },
-    ];
-    for (const f of fieldsToValidate) {
-      if (isFieldVisible(f.key) && isFieldRequired(f.key) && !String(f.val || '').trim()) {
-        alert(`${f.label} is required.`);
-        return;
-      }
-    }
-
-    // Validate Custom Fields
-    const customFields = formConfig.filter(f => !f.isDefault && !f.isHidden);
-    const resolvedCustomFields: Record<string, string> = {};
-    for (const cf of customFields) {
-      const val = customFieldValues[cf.fieldKey];
-      if (cf.isRequired && (!val || !val.trim())) {
-        alert(`${cf.fieldLabel} is required.`);
-        return;
-      }
-      if (val) {
-        resolvedCustomFields[cf.fieldLabel] = val;
-      }
-    }
- 
-    const finalCommodity = commodity === 'Add New' ? customCommodity : commodity;
-    const finalBlock = locationBlock === 'Add New' ? customLocationBlock : locationBlock;
-    const finalUnit = contractQuantityUnit === 'Add New' ? customQuantityUnit : contractQuantityUnit;
- 
+  const parseOtherData = (data?: string) => {
+    if (!data) return null;
     try {
-      const res = await fetch(`${BASE_URL}/api/tenant/projects`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          adminUid: user.uid,
-          name: isFieldVisible('name') ? name : '',
-          location: isFieldVisible('location') ? location : '',
-          locationBlock: isFieldVisible('locationBlock') ? finalBlock : '',
-          customer: isFieldVisible('customer') ? customer : '',
-          commodity: isFieldVisible('commodity') ? finalCommodity : '',
-          contractQuantity: isFieldVisible('contractQuantity') ? contractQuantity : '',
-          contractQuantityUnit: isFieldVisible('contractQuantityUnit') ? finalUnit : '',
-          contractStartDate: isFieldVisible('contractStartDate') ? contractStartDate : '',
-          contractEndDate: isFieldVisible('contractEndDate') ? contractEndDate : '',
-          otherData: isFieldVisible('otherData') ? otherData : '',
-          customFields: resolvedCustomFields
-        })
-      });
- 
-      if (res.ok) {
-        await fetchProjects();
-        setIsModalOpen(false);
-        // Reset Form
-        setName('');
-        setLocation('');
-        setLocationBlock('North Block');
-        setCustomLocationBlock('');
-        setCustomer('');
-        setCommodity('Coal');
-        setCustomCommodity('');
-        setContractQuantity('');
-        setContractQuantityUnit('Tons');
-        setCustomQuantityUnit('');
-        setContractStartDate('');
-        setContractEndDate('');
-        setOtherData('');
-        setCustomFieldValues({});
-      } else {
-        const errData = await res.json();
-        alert(errData.error || 'Failed to create project.');
-      }
-    } catch (err) {
-      console.error(err);
-      alert('Error connecting to backend server.');
+      if (typeof data === 'object') return data;
+      return JSON.parse(data);
+    } catch {
+      return { notes: data };
     }
   };
 
-  const handleDeleteProject = (id: string) => {
-    Alert.alert('Delete Project', 'Are you sure you want to delete this project?', [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Delete',
-        style: 'destructive',
-        onPress: async () => {
-          try {
-            const res = await fetch(`${BASE_URL}/api/tenant/projects/${id}`, { method: 'DELETE' });
-            if (res.ok) await fetchProjects();
-            else alert('Failed to delete project');
-          } catch (err) {
-            console.error(err);
-            alert('Error deleting project');
-          }
-        }
-      }
-    ]);
+  const filteredProjects = projects.filter(prj => {
+    const q = searchQuery.toLowerCase().trim();
+    const matchesSearch =
+      !q ||
+      prj.id.toLowerCase().includes(q) ||
+      prj.name.toLowerCase().includes(q) ||
+      prj.location.toLowerCase().includes(q) ||
+      (prj.locationBlock && prj.locationBlock.toLowerCase().includes(q)) ||
+      (prj.customer && prj.customer.toLowerCase().includes(q)) ||
+      (prj.commodity && prj.commodity.toLowerCase().includes(q));
+
+    const matchesTab =
+      statusTab === 'ALL' ||
+      (statusTab === 'ACTIVE' && prj.status !== 'Completed') ||
+      (statusTab === 'COMPLETED' && prj.status === 'Completed');
+
+    return matchesSearch && matchesTab;
+  });
+
+  const getStatusBadge = (status: Project['status']) => {
+    const isCompleted = status === 'Completed';
+    return {
+      bg: isCompleted ? '#F1F5F9' : '#ECFDF5',
+      text: isCompleted ? '#475569' : '#059669',
+      border: isCompleted ? '#E2E8F0' : '#A7F3D0',
+      label: isCompleted ? 'Completed' : 'Active'
+    };
   };
 
-  const handleTogglePin = async (id: string, currentPinStatus: boolean = false) => {
-    try {
-      const res = await fetch(`${BASE_URL}/api/tenant/projects/${id}/pin`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ isPinned: !currentPinStatus })
-      });
-      if (res.ok) await fetchProjects();
-      else alert('Failed to pin project');
-    } catch (err) {
-      console.error(err);
-      alert('Error pinning project');
-    }
-  };
+  // ═══════════════════════════════════════════════════════════════════════════
+  // FULL SCREEN PROJECT & WORK ORDER DETAILS VIEW (NO POPUP / NATIVE FULL PAGE)
+  // ═══════════════════════════════════════════════════════════════════════════
+  if (selectedProject) {
+    const statusCfg = getStatusBadge(selectedProject.status);
+    const parsedData = parseOtherData(selectedProject.otherData);
+    const loadingPt = parsedData?.loadingLocation || projectDetail?.workOrder?.loadingLocation || '';
+    const unloadingPt = parsedData?.unloadingLocation || projectDetail?.workOrder?.unloadingLocation || selectedProject.location || '';
+    const transportModes = parsedData?.transportModes || projectDetail?.workOrder?.transportModes || '';
+    const ratePerUnit = parsedData?.ratePerUnit || projectDetail?.workOrder?.ratePerUnit;
+    const rateType = parsedData?.rateType || projectDetail?.workOrder?.rateType;
+    const estimatedCost = parsedData?.estimatedCost || projectDetail?.workOrder?.estimatedCost;
+    const notes = parsedData?.notes || projectDetail?.workOrder?.notes || (typeof selectedProject.otherData === 'string' && !selectedProject.otherData.startsWith('{') ? selectedProject.otherData : '');
 
-  const toggleMenu = (id: string) => {
-    setOpenMenuId(openMenuId === id ? null : id);
-  };
+    const corridorCount = projectDetail?.corridors?.length || 0;
+    const transactionCount = projectDetail?.transactions?.length || 0;
 
-  const confirmDeleteProject = (id: string) => {
-    setOpenMenuId(null);
-    Alert.alert('Delete Project', 'Are you sure you want to delete this project?', [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Delete',
-        style: 'destructive',
-        onPress: async () => {
-          try {
-            const res = await fetch(`${BASE_URL}/api/tenant/projects/${id}`, { method: 'DELETE' });
-            if (res.ok) await fetchProjects();
-            else alert('Failed to delete project');
-          } catch (err) {
-            console.error(err);
-            alert('Error deleting project');
-          }
-        }
-      }
-    ]);
-  };
+    return (
+      <View style={[styles.fullScreenRoot, { paddingTop: Platform.OS === 'ios' ? insets.top : 0 }]}>
+        <StatusBar barStyle="dark-content" backgroundColor="#FFFFFF" />
 
-  const executeTogglePin = async (id: string, currentPinStatus: boolean = false) => {
-    setOpenMenuId(null);
-    try {
-      const res = await fetch(`${BASE_URL}/api/tenant/projects/${id}/pin`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ isPinned: !currentPinStatus })
-      });
-      if (res.ok) {
-        await fetchProjects();
-        Alert.alert('Success', currentPinStatus ? 'Project Unpinned from Dashboard!' : 'Project Pinned to Dashboard!');
-      } else {
-        Alert.alert('Error', 'Failed to update pin status');
-      }
-    } catch (err) {
-      console.error(err);
-      Alert.alert('Error', 'Error pinning project');
-    }
-  };
+        {/* Top App Bar */}
+        <View style={[styles.fullScreenHeader, { paddingTop: Platform.OS === 'android' ? insets.top + 8 : 12 }]}>
+          <TouchableOpacity
+            style={styles.backIconButton}
+            activeOpacity={0.7}
+            onPress={() => {
+              setSelectedProject(null);
+              setDetailTab('overview');
+            }}
+          >
+            <Ionicons name="arrow-back" size={22} color="#0F172A" />
+          </TouchableOpacity>
 
-  const renderProjectItem = ({ item }: { item: Project }) => (
-    <View style={[styles.card, { zIndex: openMenuId === item.id ? 10 : 1 }]}>
-      <View style={styles.cardHeader}>
-        <View style={{ flex: 1 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-            <Text style={styles.projectCode}>{item.id}</Text>
-            {item.is_pinned && (
-              <View style={styles.pinnedBadge}>
-                <Feather name="paperclip" size={8} color="#D97706" style={{ marginRight: 2 }} />
-                <Text style={styles.pinnedText}>PINNED</Text>
-              </View>
-            )}
+          <View style={styles.fullScreenHeaderTitleGroup}>
+            <Text style={styles.fullScreenHeaderId}>{selectedProject.id}</Text>
+            <Text style={styles.fullScreenHeaderSubtitle} numberOfLines={1}>
+              {selectedProject.name}{selectedProject.customer ? ` • ${selectedProject.customer}` : ''}
+            </Text>
           </View>
-          <Text style={styles.projectName}>{item.name}</Text>
+
+          <View style={[styles.statusBadge, { backgroundColor: statusCfg.bg, borderColor: statusCfg.border }]}>
+            <View style={[styles.statusDot, { backgroundColor: statusCfg.text }]} />
+            <Text style={[styles.statusText, { color: statusCfg.text }]}>{statusCfg.label}</Text>
+          </View>
         </View>
-        <View style={{ flexDirection: 'row', alignItems: 'center', zIndex: 10 }}>
-          <View style={[styles.statusBadge, { borderColor: getStatusColor(item.status) }]}>
-            <Text style={[styles.statusText, { color: getStatusColor(item.status) }]}>{item.status}</Text>
-          </View>
-          <View style={{ position: 'relative' }}>
-            <TouchableOpacity onPress={() => toggleMenu(item.id)} style={{ marginLeft: 8, padding: 4 }}>
-              <Feather name="more-vertical" size={20} color="#64748B" />
+
+        {/* Full-Screen Scrollable Content */}
+        <ScrollView
+          style={styles.fullScreenScroll}
+          contentContainerStyle={[styles.fullScreenContent, { paddingBottom: insets.bottom + 36 }]}
+          showsVerticalScrollIndicator={false}
+        >
+          {/* 3 Operations Command Tabs: Overview & Work Order | Corridor (0) | Financials & Ledger (0) */}
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            style={styles.detailTabScrollView}
+            contentContainerStyle={styles.detailTabTrack}
+          >
+            <TouchableOpacity
+              style={[styles.detailTabItem, detailTab === 'overview' && styles.detailTabItemActive]}
+              onPress={() => setDetailTab('overview')}
+              activeOpacity={0.7}
+            >
+              <Text style={[styles.detailTabText, detailTab === 'overview' && styles.detailTabTextActive]}>
+                Overview & Work Order
+              </Text>
             </TouchableOpacity>
 
-            {openMenuId === item.id && (
-              <View style={styles.dropdownMenuBox}>
-                <TouchableOpacity style={styles.dropdownMenuItem} onPress={() => executeTogglePin(item.id, item.is_pinned)}>
-                  <Feather name="paperclip" size={14} color="#0284C7" />
-                  <Text style={styles.dropdownMenuItemText}>{item.is_pinned ? 'Unpin' : 'Pin'}</Text>
-                </TouchableOpacity>
-                <View style={styles.dropdownMenuDivider} />
-                <TouchableOpacity style={styles.dropdownMenuItem} onPress={() => confirmDeleteProject(item.id)}>
-                  <Feather name="trash-2" size={14} color="#DC2626" />
-                  <Text style={[styles.dropdownMenuItemText, { color: '#DC2626' }]}>Delete</Text>
-                </TouchableOpacity>
+            <TouchableOpacity
+              style={[styles.detailTabItem, detailTab === 'corridor' && styles.detailTabItemActive]}
+              onPress={() => setDetailTab('corridor')}
+              activeOpacity={0.7}
+            >
+              <Text style={[styles.detailTabText, detailTab === 'corridor' && styles.detailTabTextActive]}>
+                Corridor ({corridorCount})
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={[styles.detailTabItem, detailTab === 'financials' && styles.detailTabItemActive]}
+              onPress={() => setDetailTab('financials')}
+              activeOpacity={0.7}
+            >
+              <Text style={[styles.detailTabText, detailTab === 'financials' && styles.detailTabTextActive]}>
+                Financials & Ledger ({transactionCount})
+              </Text>
+            </TouchableOpacity>
+          </ScrollView>
+
+          {/* TAB 1: OVERVIEW & WORK ORDER */}
+          {detailTab === 'overview' && (
+            <View>
+              {/* Reduced & Compact Work Order Contract Specification Card */}
+              <View style={styles.sectionContainer}>
+                <View style={styles.sectionHeader}>
+                  <Feather name="file-text" size={14} color="#0284C7" style={{ marginRight: 6 }} />
+                  <Text style={styles.sectionTitle}>CONTRACT SPECIFICATIONS</Text>
+                </View>
+
+                <View style={styles.compactSpecsCard}>
+                  {/* Row: Commodity */}
+                  <View style={styles.compactSpecRow}>
+                    <View style={styles.compactSpecLabelCol}>
+                      <Feather name="box" size={14} color="#64748B" style={{ marginRight: 8 }} />
+                      <Text style={styles.compactSpecLabel}>Commodity / Material</Text>
+                    </View>
+                    <Text style={styles.compactSpecValue}>
+                      {selectedProject.commodity || '-'}
+                    </Text>
+                  </View>
+
+                  {/* Row: Contract Quantity */}
+                  <View style={styles.compactSpecRow}>
+                    <View style={styles.compactSpecLabelCol}>
+                      <Feather name="layers" size={14} color="#64748B" style={{ marginRight: 8 }} />
+                      <Text style={styles.compactSpecLabel}>Contract Quantity</Text>
+                    </View>
+                    <Text style={styles.compactSpecValue}>
+                      {selectedProject.contractQuantity
+                        ? `${selectedProject.contractQuantity} ${selectedProject.contractQuantityUnit || 'MT'}`
+                        : '-'}
+                    </Text>
+                  </View>
+
+                  {/* Row: Timeline */}
+                  <View style={styles.compactSpecRow}>
+                    <View style={styles.compactSpecLabelCol}>
+                      <Feather name="calendar" size={14} color="#64748B" style={{ marginRight: 8 }} />
+                      <Text style={styles.compactSpecLabel}>Contract Timeline</Text>
+                    </View>
+                    <Text style={styles.compactSpecValue}>
+                      {selectedProject.contractStartDate
+                        ? `${selectedProject.contractStartDate} → ${selectedProject.contractEndDate || 'Ongoing'}`
+                        : '-'}
+                    </Text>
+                  </View>
+
+                  {/* Row: Commercial Terms */}
+                  <View style={styles.compactSpecRow}>
+                    <View style={styles.compactSpecLabelCol}>
+                      <Feather name="tag" size={14} color="#64748B" style={{ marginRight: 8 }} />
+                      <Text style={styles.compactSpecLabel}>Rate & Pricing</Text>
+                    </View>
+                    <View style={{ alignItems: 'flex-end' }}>
+                      <Text style={styles.compactSpecValue}>
+                        {ratePerUnit
+                          ? `₹${Number(ratePerUnit).toLocaleString('en-IN')} ${rateType ? `(${rateType})` : '/ MT'}`
+                          : '-'}
+                      </Text>
+                      {estimatedCost ? (
+                        <Text style={styles.compactSpecSub}>
+                          Est: ₹{Number(estimatedCost).toLocaleString('en-IN')}
+                        </Text>
+                      ) : null}
+                    </View>
+                  </View>
+
+                  {/* Row: Client / Customer */}
+                  <View style={styles.compactSpecRow}>
+                    <View style={styles.compactSpecLabelCol}>
+                      <Feather name="user" size={14} color="#64748B" style={{ marginRight: 8 }} />
+                      <Text style={styles.compactSpecLabel}>Client / Customer</Text>
+                    </View>
+                    <Text style={styles.compactSpecValue}>
+                      {selectedProject.customer || '-'}
+                    </Text>
+                  </View>
+
+                  {/* Row: Sector / Division */}
+                  <View style={[styles.compactSpecRow, { borderBottomWidth: 0 }]}>
+                    <View style={styles.compactSpecLabelCol}>
+                      <Feather name="briefcase" size={14} color="#64748B" style={{ marginRight: 8 }} />
+                      <Text style={styles.compactSpecLabel}>Sector / Division</Text>
+                    </View>
+                    <Text style={styles.compactSpecValue}>
+                      {selectedProject.locationBlock || '-'}
+                    </Text>
+                  </View>
+                </View>
               </View>
-            )}
+
+              {/* Transit Corridor & Route Preview */}
+              {(loadingPt || unloadingPt) ? (
+                <View style={styles.sectionContainer}>
+                  <View style={styles.sectionHeader}>
+                    <Feather name="navigation" size={14} color="#0284C7" style={{ marginRight: 6 }} />
+                    <Text style={styles.sectionTitle}>TRANSIT CORRIDOR & ROUTE</Text>
+                  </View>
+
+                  <View style={styles.routeCardContainer}>
+                    {loadingPt ? (
+                      <View style={styles.routeNode}>
+                        <View style={styles.routeNodeIcon}>
+                          <Feather name="circle" size={9} color="#0284C7" />
+                        </View>
+                        <View style={styles.routeNodeContent}>
+                          <Text style={styles.routeNodeLabel}>LOADING / ORIGIN POINT</Text>
+                          <Text style={styles.routeNodeValue}>{loadingPt}</Text>
+                        </View>
+                      </View>
+                    ) : null}
+
+                    {loadingPt && unloadingPt ? (
+                      <View style={styles.routeConnectorLine}>
+                        <View style={styles.routeDashedLine} />
+                        {transportModes ? (
+                          <View style={styles.routeTransitBadge}>
+                            <Feather name="truck" size={11} color="#64748B" style={{ marginRight: 4 }} />
+                            <Text style={styles.routeTransitText}>{transportModes}</Text>
+                          </View>
+                        ) : null}
+                      </View>
+                    ) : null}
+
+                    {unloadingPt ? (
+                      <View style={styles.routeNode}>
+                        <View style={styles.routeNodeIcon}>
+                          <Feather name="map-pin" size={11} color="#0284C7" />
+                        </View>
+                        <View style={styles.routeNodeContent}>
+                          <Text style={styles.routeNodeLabel}>UNLOADING / DELIVERY SITE</Text>
+                          <Text style={styles.routeNodeValue}>{unloadingPt}</Text>
+                        </View>
+                      </View>
+                    ) : null}
+                  </View>
+                </View>
+              ) : null}
+
+              {/* Operational Directives & Scope */}
+              {notes ? (
+                <View style={styles.sectionContainer}>
+                  <View style={styles.sectionHeader}>
+                    <Feather name="align-left" size={14} color="#0284C7" style={{ marginRight: 6 }} />
+                    <Text style={styles.sectionTitle}>OPERATIONAL DIRECTIVES & SCOPE</Text>
+                  </View>
+
+                  <View style={styles.directivesCard}>
+                    <Text style={styles.directivesText}>{notes}</Text>
+                  </View>
+                </View>
+              ) : null}
+            </View>
+          )}
+
+          {/* TAB 2: CORRIDOR (0) */}
+          {detailTab === 'corridor' && (
+            <View style={styles.sectionContainer}>
+              <View style={styles.sectionHeader}>
+                <Feather name="navigation" size={14} color="#0284C7" style={{ marginRight: 6 }} />
+                <Text style={styles.sectionTitle}>TRANSIT CORRIDOR DETAILS</Text>
+              </View>
+
+              <View style={styles.corridorDetailCard}>
+                <View style={styles.corridorHeaderRow}>
+                  <View>
+                    <Text style={styles.corridorNameText}>Primary Transit Route</Text>
+                    <Text style={styles.corridorSubText}>
+                      {loadingPt && unloadingPt ? `${loadingPt} → ${unloadingPt}` : (selectedProject.location || '-')}
+                    </Text>
+                  </View>
+                  <View style={styles.corridorStatusBadge}>
+                    <Text style={styles.corridorStatusText}>Active Route</Text>
+                  </View>
+                </View>
+
+                {(loadingPt || unloadingPt) ? (
+                  <View style={styles.corridorPathBox}>
+                    {loadingPt ? (
+                      <View style={styles.corridorPathStep}>
+                        <View style={[styles.pathDot, { backgroundColor: '#0284C7' }]} />
+                        <View style={{ flex: 1 }}>
+                          <Text style={styles.pathLabel}>ORIGIN / LOADING</Text>
+                          <Text style={styles.pathValue}>{loadingPt}</Text>
+                        </View>
+                      </View>
+                    ) : null}
+
+                    {loadingPt && unloadingPt ? (
+                      <View style={styles.pathDivider}>
+                        <Feather name="arrow-down" size={14} color="#94A3B8" />
+                        {transportModes ? (
+                          <Text style={styles.pathModeText}>{transportModes}</Text>
+                        ) : null}
+                      </View>
+                    ) : null}
+
+                    {unloadingPt ? (
+                      <View style={styles.corridorPathStep}>
+                        <View style={[styles.pathDot, { backgroundColor: '#0F172A' }]} />
+                        <View style={{ flex: 1 }}>
+                          <Text style={styles.pathLabel}>DESTINATION / DELIVERY</Text>
+                          <Text style={styles.pathValue}>{unloadingPt}</Text>
+                        </View>
+                      </View>
+                    ) : null}
+                  </View>
+                ) : null}
+
+                {projectDetail?.corridors && projectDetail.corridors.length > 0 ? (
+                  <View style={{ marginTop: 12 }}>
+                    {projectDetail.corridors.map((c: any, idx: number) => (
+                      <View key={idx} style={styles.corridorItemRow}>
+                        <Text style={styles.corridorItemName}>{c.name || `Corridor ${idx + 1}`}</Text>
+                        <Text style={styles.corridorItemDist}>{c.distance || 'Active'}</Text>
+                      </View>
+                    ))}
+                  </View>
+                ) : (
+                  <Text style={styles.corridorEmptyNote}>
+                    No secondary waypoints. Direct transport route active.
+                  </Text>
+                )}
+              </View>
+            </View>
+          )}
+
+          {/* TAB 3: FINANCIALS & LEDGER (0) */}
+          {detailTab === 'financials' && (
+            <View style={styles.sectionContainer}>
+              <View style={styles.sectionHeader}>
+                <Feather name="dollar-sign" size={14} color="#0284C7" style={{ marginRight: 6 }} />
+                <Text style={styles.sectionTitle}>FINANCIAL SUMMARY & LEDGER</Text>
+              </View>
+
+              {/* Financial Quick Glance */}
+              <View style={styles.financialSummaryCard}>
+                <View style={styles.finRow}>
+                  <Text style={styles.finLabel}>Contracted Rate</Text>
+                  <Text style={styles.finValue}>
+                    {ratePerUnit ? `₹${Number(ratePerUnit).toLocaleString('en-IN')} ${rateType ? `(${rateType})` : '/ MT'}` : '-'}
+                  </Text>
+                </View>
+
+                <View style={styles.finRow}>
+                  <Text style={styles.finLabel}>Estimated Contract Value</Text>
+                  <Text style={[styles.finValue, { color: '#0284C7' }]}>
+                    {estimatedCost ? `₹${Number(estimatedCost).toLocaleString('en-IN')}` : '-'}
+                  </Text>
+                </View>
+
+                <View style={[styles.finRow, { borderBottomWidth: 0 }]}>
+                  <Text style={styles.finLabel}>Payment Terms</Text>
+                  <Text style={styles.finValue}>
+                    {projectDetail?.workOrder?.paymentTerms || '-'}
+                  </Text>
+                </View>
+              </View>
+
+              {/* Ledger Transactions List or Clean Empty State */}
+              <View style={styles.ledgerCard}>
+                <Text style={styles.ledgerTitle}>Ledger Entries ({transactionCount})</Text>
+
+                {projectDetail?.transactions && projectDetail.transactions.length > 0 ? (
+                  projectDetail.transactions.map((tx: any, idx: number) => (
+                    <View key={idx} style={styles.txRow}>
+                      <View>
+                        <Text style={styles.txDesc}>{tx.category || tx.type || 'Transaction'}</Text>
+                        <Text style={styles.txDate}>{tx.date || tx.createdAt || ''}</Text>
+                      </View>
+                      <Text style={[styles.txAmount, tx.entry_flow === 'credit' ? { color: '#059669' } : { color: '#EF4444' }]}>
+                        {tx.entry_flow === 'credit' ? '+' : '-'}₹{Number(tx.amount).toLocaleString('en-IN')}
+                      </Text>
+                    </View>
+                  ))
+                ) : (
+                  <View style={styles.ledgerEmptyBox}>
+                    <Feather name="file-minus" size={24} color="#CBD5E1" style={{ marginBottom: 6 }} />
+                    <Text style={styles.ledgerEmptyTitle}>No Transactions Recorded</Text>
+                    <Text style={styles.ledgerEmptySub}>
+                      Ledger transactions sync automatically with billing and expenses.
+                    </Text>
+                  </View>
+                )}
+              </View>
+            </View>
+          )}
+
+          {/* Bottom Back Button */}
+          <TouchableOpacity
+            style={styles.fullScreenBackBtn}
+            activeOpacity={0.8}
+            onPress={() => {
+              setSelectedProject(null);
+              setDetailTab('overview');
+            }}
+          >
+            <Ionicons name="arrow-back" size={18} color="#FFFFFF" style={{ marginRight: 8 }} />
+            <Text style={styles.fullScreenBackBtnText}>Back to Projects List</Text>
+          </TouchableOpacity>
+        </ScrollView>
+      </View>
+    );
+  }
+
+  // ═══════════════════════════════════════════════════════════════════════════
+  // PROJECTS LIST VIEW (CLEAN, NO POPUP, AUTO-LINKED)
+  // ═══════════════════════════════════════════════════════════════════════════
+  const renderProjectItem = ({ item }: { item: Project }) => {
+    const statusCfg = getStatusBadge(item.status);
+
+    return (
+      <TouchableOpacity
+        style={styles.projectCard}
+        activeOpacity={0.7}
+        onPress={() => {
+          setSelectedProject(item);
+          setDetailTab('overview');
+        }}
+      >
+        {/* Card Header */}
+        <View style={styles.cardHeader}>
+          <View style={styles.idBadge}>
+            <Text style={styles.idBadgeText}>{item.id}</Text>
+          </View>
+
+          <View style={[styles.statusBadge, { backgroundColor: statusCfg.bg, borderColor: statusCfg.border }]}>
+            <View style={[styles.statusDot, { backgroundColor: statusCfg.text }]} />
+            <Text style={[styles.statusText, { color: statusCfg.text }]}>{statusCfg.label}</Text>
           </View>
         </View>
-      </View>
 
-      <View style={styles.detailsGrid}>
-        <View style={styles.detailRow}>
-          <Feather name="map-pin" size={14} color="#64748B" />
-          <Text style={styles.detailText} numberOfLines={1}>{item.location} {item.locationBlock ? `(${item.locationBlock})` : ''}</Text>
-        </View>
-        <View style={styles.detailRow}>
-          <Feather name="user" size={14} color="#64748B" />
-          <Text style={styles.detailText} numberOfLines={1}>Client: {item.customer || 'N/A'}</Text>
-        </View>
-        <View style={styles.detailRow}>
-          <Feather name="layers" size={14} color="#64748B" />
-          <Text style={styles.detailText} numberOfLines={1}>Cargo: {item.commodity}</Text>
-        </View>
-        <View style={styles.detailRow}>
-          <Feather name="briefcase" size={14} color="#64748B" />
-          <Text style={styles.detailText} numberOfLines={1}>Qty: {item.contractQuantity ? `${item.contractQuantity} ${item.contractQuantityUnit || ''}` : 'N/A'}</Text>
-        </View>
-      </View>
+        {/* Project Title */}
+        <Text style={styles.projectName} numberOfLines={2}>
+          {item.name}
+        </Text>
 
-      {item.customFields && Object.keys(item.customFields).length > 0 ? (
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginTop: 6, paddingHorizontal: 12 }}>
-          {Object.entries(item.customFields).map(([k, v]: [string, any]) => (
-            <View key={k} style={{ backgroundColor: '#F1F5F9', borderWidth: 1, borderColor: '#E2E8F0', borderRadius: 4, paddingVertical: 2, paddingHorizontal: 6, marginRight: 6, marginBottom: 6 }}>
-              <Text style={{ fontSize: 10, color: '#475569', fontWeight: '600' }}>{k}: {v}</Text>
+        {/* Client & Division */}
+        <View style={styles.clientRow}>
+          <Feather name="user" size={13} color="#64748B" style={{ marginRight: 6 }} />
+          <Text style={styles.clientText} numberOfLines={1}>
+            {item.customer || 'Direct Client'}
+          </Text>
+          {item.locationBlock ? (
+            <View style={styles.divisionPill}>
+              <Text style={styles.divisionPillText}>{item.locationBlock}</Text>
             </View>
-          ))}
+          ) : null}
         </View>
-      ) : null}
 
-      <View style={styles.cardFooter}>
-        <View style={styles.footerLabels}>
-          <Text style={styles.footerLabel}>Contract Period</Text>
-          <Text style={styles.footerValue}>
-            {item.contractStartDate ? `${item.contractStartDate} to ${item.contractEndDate}` : 'N/A'}
+        {/* Route / Site Location */}
+        <View style={styles.locationRow}>
+          <Feather name="map-pin" size={13} color="#64748B" style={{ marginRight: 6 }} />
+          <Text style={styles.locationText} numberOfLines={1}>
+            {item.location || 'Site Location'}
           </Text>
         </View>
-        {item.otherData ? (
-          <View style={styles.remarksBox}>
-            <Text style={styles.remarksText}>{item.otherData}</Text>
-          </View>
-        ) : null}
-      </View>
-    </View>
-  );
+
+        {/* Specs Chips Row */}
+        <View style={styles.specChipsRow}>
+          {item.commodity ? (
+            <View style={styles.specChip}>
+              <Feather name="box" size={11} color="#475569" style={{ marginRight: 4 }} />
+              <Text style={styles.specChipText} numberOfLines={1}>
+                {item.commodity}
+              </Text>
+            </View>
+          ) : null}
+
+          {item.contractQuantity ? (
+            <View style={styles.specChip}>
+              <Feather name="layers" size={11} color="#475569" style={{ marginRight: 4 }} />
+              <Text style={styles.specChipText}>
+                {item.contractQuantity} {item.contractQuantityUnit || 'MT'}
+              </Text>
+            </View>
+          ) : null}
+
+          {item.contractStartDate ? (
+            <View style={styles.specChip}>
+              <Feather name="calendar" size={11} color="#475569" style={{ marginRight: 4 }} />
+              <Text style={styles.specChipText}>
+                {item.contractStartDate}
+              </Text>
+            </View>
+          ) : null}
+        </View>
+
+        {/* Card Footer Tap Prompt */}
+        <View style={styles.cardFooter}>
+          <Text style={styles.cardFooterText}>View Details</Text>
+          <Feather name="arrow-right" size={14} color="#0284C7" />
+        </View>
+      </TouchableOpacity>
+    );
+  };
 
   const renderEmptyState = () => (
     <View style={styles.emptyContainer}>
-      <View style={styles.emptyIconWrapper}>
-        <Feather name="briefcase" size={32} color="#94A3B8" />
+      <View style={styles.emptyIconCircle}>
+        <Feather name="folder" size={32} color="#94A3B8" />
       </View>
       <Text style={styles.emptyTitle}>No Projects Found</Text>
       <Text style={styles.emptySubtitle}>
-        {searchQuery ? 'No match found for your search query.' : 'Get started by creating your first construction project tracker.'}
+        {searchQuery
+          ? 'No project matches your search query.'
+          : 'Projects are auto-created when you register a Work Order.'}
       </Text>
     </View>
   );
 
-  const commodities = ['Coal', 'Iron Ore', 'Sand', 'Aggregates', 'Add New'];
-  const blocks = ['North Block', 'South Block', 'Phase 1', 'Phase 2', 'Add New'];
-  const units = ['Tons', 'Metric Tons', 'KL (Kilo Liters)', 'CUM (Cubic Meters)', 'Bags', 'Nos', 'Add New'];
-
   return (
     <View style={[styles.container, { paddingTop: Platform.OS === 'ios' ? insets.top : 0 }]}>
-      {/* Header */}
+      <StatusBar barStyle="dark-content" backgroundColor="#FFFFFF" />
+
+      {/* Top Navigation Bar */}
       <View style={[styles.header, { paddingTop: Platform.OS === 'android' ? insets.top + 10 : 16 }]}>
         <View style={styles.headerLeft}>
-          <TouchableOpacity onPress={() => navigation.toggleDrawer()} style={styles.menuButton}>
-            <Feather name="menu" size={24} color="#0F172A" />
+          <TouchableOpacity
+            onPress={() => {
+              if (navigation?.canGoBack && navigation.canGoBack()) {
+                navigation.goBack();
+              } else {
+                navigation.navigate('Dashboard');
+              }
+            }}
+            style={styles.backButton}
+            activeOpacity={0.7}
+          >
+            <Ionicons name="arrow-back" size={20} color="#0F172A" />
           </TouchableOpacity>
-          <Text style={styles.title}>Projects</Text>
+          <View>
+            <Text style={styles.headerTitle}>Projects</Text>
+            <Text style={styles.headerSubtitle}>Auto-linked from Work Orders</Text>
+          </View>
         </View>
-        <TouchableOpacity style={styles.addButton} onPress={() => setIsModalOpen(true)}>
-          <Feather name="plus" size={24} color="#FFFFFF" />
+      </View>
+
+      {/* Segmented Filter Tabs: All, Active, Completed */}
+      <View style={styles.segmentedTrack}>
+        <TouchableOpacity
+          style={[styles.segmentedTab, statusTab === 'ALL' && styles.segmentedTabActive]}
+          onPress={() => setStatusTab('ALL')}
+          activeOpacity={0.7}
+        >
+          <Text style={[styles.segmentedText, statusTab === 'ALL' && styles.segmentedTextActive]}>
+            All ({projects.length})
+          </Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={[styles.segmentedTab, statusTab === 'ACTIVE' && styles.segmentedTabActive]}
+          onPress={() => setStatusTab('ACTIVE')}
+          activeOpacity={0.7}
+        >
+          <Text style={[styles.segmentedText, statusTab === 'ACTIVE' && styles.segmentedTextActive]}>
+            Active ({projects.filter(p => p.status !== 'Completed').length})
+          </Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={[styles.segmentedTab, statusTab === 'COMPLETED' && styles.segmentedTabActive]}
+          onPress={() => setStatusTab('COMPLETED')}
+          activeOpacity={0.7}
+        >
+          <Text style={[styles.segmentedText, statusTab === 'COMPLETED' && styles.segmentedTextActive]}>
+            Completed ({projects.filter(p => p.status === 'Completed').length})
+          </Text>
         </TouchableOpacity>
       </View>
 
       {/* Search Bar */}
-      <View style={styles.searchBarContainer}>
-        <View style={styles.searchBarWrapper}>
-          <Feather name="search" size={16} color="#94A3B8" style={styles.searchIcon} />
+      <View style={styles.searchContainer}>
+        <View style={styles.searchBox}>
+          <Feather name="search" size={16} color="#94A3B8" style={{ marginRight: 8 }} />
           <TextInput
             value={searchQuery}
             onChangeText={setSearchQuery}
-            placeholder="Search by name, location, blocks, unit, cargo..."
+            placeholder="Search by ID, title, client, cargo..."
             placeholderTextColor="#94A3B8"
             style={styles.searchInput}
           />
           {searchQuery ? (
-            <TouchableOpacity onPress={() => setSearchQuery('')}>
+            <TouchableOpacity onPress={() => setSearchQuery('')} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
               <Feather name="x" size={16} color="#64748B" />
             </TouchableOpacity>
           ) : null}
         </View>
       </View>
 
-      {/* Filters & Sort Row */}
-      <View style={styles.filtersContainer}>
-        <TouchableOpacity style={styles.filterButton} onPress={() => Alert.alert('Filters', 'Filter options coming soon!')}>
-          <Feather name="sliders" size={14} color="#64748B" style={{ marginRight: 6 }} />
-          <Text style={styles.filterButtonText}>Filters</Text>
-        </TouchableOpacity>
-        
-        <TouchableOpacity 
-          style={styles.sortButton} 
-          onPress={() => {
-            const nextSort = sortBy === 'latest' ? 'oldest' : 'latest';
-            setSortBy(nextSort);
-          }}
-        >
-          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-            <Feather name={sortBy === 'latest' ? 'arrow-down' : 'arrow-up'} size={14} color="#64748B" style={{ marginRight: 6 }} />
-            <Text style={styles.filterButtonText}>Sort: {sortBy === 'latest' ? 'Latest' : 'Oldest'}</Text>
-          </View>
-          <Feather name="chevron-down" size={14} color="#64748B" />
-        </TouchableOpacity>
-      </View>
-
-      {/* Loading or List */}
+      {/* Projects List */}
       {loading ? (
-        <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
-          <ActivityIndicator size="large" color="#1E3A8A" />
+        <View style={styles.loadingContainer}>
+          <ActivityIndicator size="large" color="#0284C7" />
         </View>
       ) : (
         <FlatList
           data={filteredProjects}
           renderItem={renderProjectItem}
-          keyExtractor={(item) => item.id}
-          contentContainerStyle={styles.listContent}
+          keyExtractor={item => item.id}
+          contentContainerStyle={[styles.listContent, { paddingBottom: insets.bottom + 24 }]}
           showsVerticalScrollIndicator={false}
           ListEmptyComponent={renderEmptyState}
           refreshControl={
             <RefreshControl
               refreshing={refreshing}
               onRefresh={onRefresh}
-              colors={['#1E3A8A']}
-              tintColor="#1E3A8A"
+              colors={['#0284C7']}
+              tintColor="#0284C7"
             />
           }
         />
       )}
-
-      <Modal visible={isModalOpen} animationType="slide" transparent={Platform.OS === 'ios'}>
-        <TouchableWithoutFeedback onPress={Keyboard.dismiss}>
-          <View style={styles.modalOverlay}>
-            <KeyboardAvoidingView
-              behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-              style={{ flex: 1, justifyContent: 'flex-end', width: '100%' }}
-            >
-              <View style={[styles.modalContent, { paddingBottom: Math.max(insets.bottom, 24) }]}>
-                <View style={styles.modalHeader}>
-                  <View>
-                    <Text style={styles.modalTitle}>Create New Project</Text>
-                    <Text style={styles.modalSubtitle}>Fill details to register a work site</Text>
-                  </View>
-                  <TouchableOpacity onPress={() => { Keyboard.dismiss(); setIsModalOpen(false); }} style={styles.closeModalButton}>
-                    <Feather name="x" size={18} color="#64748B" />
-                  </TouchableOpacity>
-                </View>
-
-                <ScrollView
-                  showsVerticalScrollIndicator={false}
-                  style={styles.formContainer}
-                  contentContainerStyle={{ paddingBottom: 40 }}
-                >
-                  {isFieldVisible('name') && (
-                    <View style={styles.formGroup}>
-                      <Text style={styles.label}>Project Name {isFieldRequired('name') && '*'}</Text>
-                      <TextInput
-                        value={name}
-                        onChangeText={setName}
-                        placeholder="e.g. Metro Bypass Paving"
-                        placeholderTextColor="#94A3B8"
-                        style={styles.input}
-                      />
-                    </View>
-                  )}
-
-                  {isFieldVisible('location') && (
-                    <View style={styles.formGroup}>
-                      <Text style={styles.label}>Project Location {isFieldRequired('location') && '*'}</Text>
-                      <TextInput
-                        value={location}
-                        onChangeText={setLocation}
-                        placeholder="e.g. North Expressway Sector 4"
-                        placeholderTextColor="#94A3B8"
-                        style={styles.input}
-                      />
-                    </View>
-                  )}
-
-                  {isFieldVisible('locationBlock') && (
-                    <>
-                      <View style={[styles.formGroup, { zIndex: showBlockSelector ? 100 : 1 }]}>
-                        <Text style={styles.label}>Location Block / Phase</Text>
-                        <TouchableOpacity
-                          style={styles.dropdownTrigger}
-                          onPress={() => { Keyboard.dismiss(); setShowBlockSelector(!showBlockSelector); }}
-                        >
-                          <Text style={styles.dropdownTriggerText}>{locationBlock}</Text>
-                          <Feather name={showBlockSelector ? 'chevron-up' : 'chevron-down'} size={16} color="#64748B" />
-                        </TouchableOpacity>
-
-                        {showBlockSelector && (
-                          <View style={styles.dropdownMenu}>
-                            {blocks.map((item) => (
-                              <TouchableOpacity
-                                key={item}
-                                style={styles.dropdownOption}
-                                onPress={() => {
-                                  setLocationBlock(item);
-                                  setShowBlockSelector(false);
-                                }}
-                              >
-                                <Text style={[styles.dropdownOptionText, locationBlock === item && styles.selectedOptionText]}>{item}</Text>
-                                {locationBlock === item && <Feather name="check" size={14} color="#10B981" />}
-                              </TouchableOpacity>
-                            ))}
-                          </View>
-                        )}
-                      </View>
-
-                      {locationBlock === 'Add New' && (
-                        <View style={styles.formGroup}>
-                          <Text style={styles.label}>Specify Block / Phase *</Text>
-                          <TextInput
-                            value={customLocationBlock}
-                            onChangeText={setCustomLocationBlock}
-                            placeholder="e.g. West Block Section B"
-                            placeholderTextColor="#94A3B8"
-                            style={styles.input}
-                          />
-                        </View>
-                      )}
-                    </>
-                  )}
-
-                  {isFieldVisible('customer') && (
-                    <View style={styles.formGroup}>
-                      <Text style={styles.label}>Customer Name {isFieldRequired('customer') && '*'}</Text>
-                      <TextInput
-                        value={customer}
-                        onChangeText={setCustomer}
-                        placeholder="e.g. Metro Rail Authority"
-                        placeholderTextColor="#94A3B8"
-                        style={styles.input}
-                      />
-                    </View>
-                  )}
-
-                  {isFieldVisible('commodity') && (
-                    <>
-                      <View style={[styles.formGroup, { zIndex: showCommoditySelector ? 100 : 1 }]}>
-                        <Text style={styles.label}>Commodity</Text>
-                        <TouchableOpacity
-                          style={styles.dropdownTrigger}
-                          onPress={() => { Keyboard.dismiss(); setShowCommoditySelector(!showCommoditySelector); }}
-                        >
-                          <Text style={styles.dropdownTriggerText}>{commodity}</Text>
-                          <Feather name={showCommoditySelector ? 'chevron-up' : 'chevron-down'} size={16} color="#64748B" />
-                        </TouchableOpacity>
-
-                        {showCommoditySelector && (
-                          <View style={styles.dropdownMenu}>
-                            {commodities.map((item) => (
-                              <TouchableOpacity
-                                key={item}
-                                style={styles.dropdownOption}
-                                onPress={() => {
-                                  setCommodity(item);
-                                  setShowCommoditySelector(false);
-                                }}
-                              >
-                                <Text style={[styles.dropdownOptionText, commodity === item && styles.selectedOptionText]}>{item}</Text>
-                                {commodity === item && <Feather name="check" size={14} color="#10B981" />}
-                              </TouchableOpacity>
-                            ))}
-                          </View>
-                        )}
-                      </View>
-
-                      {commodity === 'Add New' && (
-                        <View style={styles.formGroup}>
-                          <Text style={styles.label}>Specify Commodity *</Text>
-                          <TextInput
-                            value={customCommodity}
-                            onChangeText={setCustomCommodity}
-                            placeholder="e.g. Limestone"
-                            placeholderTextColor="#94A3B8"
-                            style={styles.input}
-                          />
-                        </View>
-                      )}
-                    </>
-                  )}
-
-                  {(isFieldVisible('contractQuantity') || isFieldVisible('contractQuantityUnit')) && (
-                    <>
-                      <View style={styles.row}>
-                        {isFieldVisible('contractQuantity') && (
-                          <View style={[styles.formGroup, { flex: 1, marginRight: isFieldVisible('contractQuantityUnit') ? 8 : 0 }]}>
-                            <Text style={styles.label}>Contract Qty {isFieldRequired('contractQuantity') && '*'}</Text>
-                            <TextInput
-                              value={contractQuantity}
-                              onChangeText={setContractQuantity}
-                              placeholder="e.g. 50,000"
-                              placeholderTextColor="#94A3B8"
-                              keyboardType="numeric"
-                              style={styles.input}
-                            />
-                          </View>
-                        )}
-                        {isFieldVisible('contractQuantityUnit') && (
-                          <View style={[styles.formGroup, { flex: 1, marginLeft: isFieldVisible('contractQuantity') ? 8 : 0, zIndex: showUnitSelector ? 100 : 1 }]}>
-                            <Text style={styles.label}>Unit</Text>
-                            <TouchableOpacity
-                              style={styles.dropdownTrigger}
-                              onPress={() => { Keyboard.dismiss(); setShowUnitSelector(!showUnitSelector); }}
-                            >
-                              <Text style={styles.dropdownTriggerText}>{contractQuantityUnit}</Text>
-                              <Feather name={showUnitSelector ? 'chevron-up' : 'chevron-down'} size={16} color="#64748B" />
-                            </TouchableOpacity>
-
-                            {showUnitSelector && (
-                              <View style={styles.dropdownMenu}>
-                                {units.map((item) => (
-                                  <TouchableOpacity
-                                    key={item}
-                                    style={styles.dropdownOption}
-                                    onPress={() => {
-                                      setContractQuantityUnit(item);
-                                      setShowUnitSelector(false);
-                                    }}
-                                  >
-                                    <Text style={[styles.dropdownOptionText, contractQuantityUnit === item && styles.selectedOptionText]}>{item}</Text>
-                                    {contractQuantityUnit === item && <Feather name="check" size={14} color="#10B981" />}
-                                  </TouchableOpacity>
-                                ))}
-                              </View>
-                            )}
-                          </View>
-                        )}
-                      </View>
-
-                      {contractQuantityUnit === 'Add New' && isFieldVisible('contractQuantityUnit') && (
-                        <View style={styles.formGroup}>
-                          <Text style={styles.label}>Specify Unit *</Text>
-                          <TextInput
-                            value={customQuantityUnit}
-                            onChangeText={setCustomQuantityUnit}
-                            placeholder="e.g. Barrels"
-                            placeholderTextColor="#94A3B8"
-                            style={styles.input}
-                          />
-                        </View>
-                      )}
-                    </>
-                  )}
-
-                  {(isFieldVisible('contractStartDate') || isFieldVisible('contractEndDate')) && (
-                    <View style={styles.row}>
-                      {isFieldVisible('contractStartDate') && (
-                        <View style={[styles.formGroup, { flex: 1, marginRight: isFieldVisible('contractEndDate') ? 8 : 0 }]}>
-                          <Text style={styles.label}>Contract From {isFieldRequired('contractStartDate') && '*'}</Text>
-                          <TextInput
-                            value={contractStartDate}
-                            onChangeText={setContractStartDate}
-                            placeholder="YYYY-MM-DD"
-                            placeholderTextColor="#94A3B8"
-                            style={styles.input}
-                          />
-                        </View>
-                      )}
-                      {isFieldVisible('contractEndDate') && (
-                        <View style={[styles.formGroup, { flex: 1, marginLeft: isFieldVisible('contractStartDate') ? 8 : 0 }]}>
-                          <Text style={styles.label}>Contract To {isFieldRequired('contractEndDate') && '*'}</Text>
-                          <TextInput
-                            value={contractEndDate}
-                            onChangeText={setContractEndDate}
-                            placeholder="YYYY-MM-DD"
-                            placeholderTextColor="#94A3B8"
-                            style={styles.input}
-                          />
-                        </View>
-                      )}
-                    </View>
-                  )}
-
-                  {isFieldVisible('otherData') && (
-                    <View style={styles.formGroup}>
-                      <Text style={styles.label}>Other Data / Remarks {isFieldRequired('otherData') && '*'}</Text>
-                      <TextInput
-                        value={otherData}
-                        onChangeText={setOtherData}
-                        placeholder="Enter other remarks or data..."
-                        placeholderTextColor="#94A3B8"
-                        multiline={true}
-                        numberOfLines={3}
-                        style={[styles.input, styles.textArea]}
-                      />
-                    </View>
-                  )}
-
-                  {/* Render Custom Fields dynamically */}
-                  {formConfig.filter(f => !f.isDefault && !f.isHidden).map(cf => (
-                    <View key={cf.fieldKey} style={styles.formGroup}>
-                      <Text style={styles.label}>
-                        {cf.fieldLabel} {cf.isRequired && '*'}
-                      </Text>
-                      {cf.fieldType === 'dropdown' ? (
-                        <View style={{ position: 'relative', zIndex: 50 }}>
-                          <TouchableOpacity
-                            style={styles.dropdownTrigger}
-                            onPress={() => {
-                              Keyboard.dismiss();
-                              const options = (cf.dropdownOptions || '').split(',').map((o: string) => o.trim());
-                              Alert.alert(
-                                `Select ${cf.fieldLabel}`,
-                                '',
-                                [
-                                  ...options.map((opt: string) => ({
-                                    text: opt,
-                                    onPress: () => setCustomFieldValues(prev => ({ ...prev, [cf.fieldKey]: opt }))
-                                  })),
-                                  { text: 'Cancel', style: 'cancel' }
-                                ]
-                              );
-                            }}
-                          >
-                            <Text style={styles.dropdownTriggerText}>
-                              {customFieldValues[cf.fieldKey] || 'Select option'}
-                            </Text>
-                            <Feather name="chevron-down" size={16} color="#64748B" />
-                          </TouchableOpacity>
-                        </View>
-                      ) : (
-                        <TextInput
-                          value={customFieldValues[cf.fieldKey] || ''}
-                          onChangeText={(val) => setCustomFieldValues(prev => ({ ...prev, [cf.fieldKey]: val }))}
-                          placeholder={`Enter ${cf.fieldLabel}`}
-                          placeholderTextColor="#94A3B8"
-                          style={styles.input}
-                        />
-                      )}
-                    </View>
-                  ))}
-
-                  <View style={styles.buttonRow}>
-                    <TouchableOpacity
-                      style={styles.cancelButton}
-                      onPress={() => { Keyboard.dismiss(); setIsModalOpen(false); }}
-                    >
-                      <Text style={styles.cancelButtonText}>Cancel</Text>
-                    </TouchableOpacity>
-                    <TouchableOpacity
-                      style={styles.saveButton}
-                      onPress={handleSave}
-                    >
-                      <Text style={styles.saveButtonText}>Create Project</Text>
-                    </TouchableOpacity>
-                  </View>
-                </ScrollView>
-              </View>
-            </KeyboardAvoidingView>
-          </View>
-        </TouchableWithoutFeedback>
-      </Modal>
     </View>
   );
 }
@@ -838,189 +770,222 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 16,
-    paddingBottom: 16,
+    paddingBottom: 14,
     backgroundColor: '#FFFFFF',
+    borderBottomWidth: 1,
+    borderBottomColor: '#F1F5F9',
   },
   headerLeft: {
     flexDirection: 'row',
     alignItems: 'center',
   },
-  menuButton: {
-    marginRight: 16,
-  },
-  title: {
-    fontFamily: 'Geist',
-    fontSize: 20,
-    fontWeight: '800',
-    color: '#0F172A',
-  },
-  addButton: {
-    backgroundColor: '#1E3A8A',
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+  backButton: {
+    width: 38,
+    height: 38,
+    borderRadius: 10,
+    backgroundColor: '#F1F5F9',
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 3,
+    marginRight: 12,
   },
-  searchBarContainer: {
-    paddingHorizontal: 16,
-    paddingBottom: 12,
+  headerTitle: {
+    fontSize: 24,
+    fontWeight: '800',
+    color: '#0F172A',
+    letterSpacing: -0.5,
+  },
+  headerSubtitle: {
+    fontSize: 11,
+    fontWeight: '500',
+    color: '#64748B',
+    marginTop: 1,
+  },
+  segmentedTrack: {
+    flexDirection: 'row',
     backgroundColor: '#FFFFFF',
+    paddingHorizontal: 16,
+    paddingTop: 8,
+    paddingBottom: 4,
   },
-  searchBarWrapper: {
+  segmentedTab: {
+    flex: 1,
+    paddingVertical: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderBottomWidth: 2,
+    borderBottomColor: 'transparent',
+  },
+  segmentedTabActive: {
+    borderBottomColor: '#0284C7',
+  },
+  segmentedText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#64748B',
+  },
+  segmentedTextActive: {
+    color: '#0284C7',
+    fontWeight: '700',
+    fontSize: 12,
+  },
+  searchContainer: {
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    backgroundColor: '#FFFFFF',
+    borderBottomWidth: 1,
+    borderBottomColor: '#F1F5F9',
+  },
+  searchBox: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#FFFFFF',
     borderWidth: 1,
     borderColor: '#E2E8F0',
     borderRadius: 12,
     paddingHorizontal: 12,
-    height: 42,
-  },
-  searchIcon: {
-    marginRight: 8,
+    height: 40,
   },
   searchInput: {
     flex: 1,
-    fontFamily: 'Geist',
-    fontSize: 14,
-    fontWeight: '600',
+    fontSize: 13,
+    fontWeight: '500',
     color: '#0F172A',
     padding: 0,
   },
-  listContent: {
-    paddingHorizontal: 12,
-    paddingVertical: 12,
-    paddingBottom: 32,
+  loadingContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
-  card: {
+  listContent: {
+    paddingHorizontal: 16,
+    paddingTop: 14,
+  },
+  projectCard: {
     backgroundColor: '#FFFFFF',
-    borderRadius: 14,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
+    borderRadius: 16,
+    padding: 16,
     marginBottom: 12,
     borderWidth: 1,
-    borderColor: '#F1F5F9',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.02,
-    shadowRadius: 4,
-    elevation: 1,
+    borderColor: '#E2E8F0',
+    shadowColor: '#0F172A',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.03,
+    shadowRadius: 6,
+    elevation: 2,
   },
   cardHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    borderBottomWidth: 1,
-    borderBottomColor: '#F1F5F9',
-    paddingBottom: 12,
-    marginBottom: 12,
+    alignItems: 'center',
+    marginBottom: 8,
   },
-  projectCode: {
-    fontFamily: 'Geist',
-    fontSize: 10,
-    fontWeight: '800',
-    color: '#64748B',
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
+  idBadge: {
+    backgroundColor: '#F1F5F9',
+    borderRadius: 6,
+    paddingHorizontal: 7,
+    paddingVertical: 3,
   },
-  projectName: {
-    fontFamily: 'Geist',
-    fontSize: 15,
+  idBadgeText: {
+    fontSize: 11,
     fontWeight: '800',
-    color: '#0F172A',
-    marginTop: 2,
+    color: '#334155',
+    letterSpacing: 0.4,
   },
   statusBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderRadius: 12,
     borderWidth: 1,
     paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: 12,
-    backgroundColor: '#FFFFFF',
+    paddingVertical: 3,
+  },
+  statusDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    marginRight: 5,
   },
   statusText: {
-    fontFamily: 'Geist',
     fontSize: 11,
     fontWeight: '700',
   },
-  pinnedBadge: {
+  projectName: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#0F172A',
+    marginBottom: 3,
+    lineHeight: 17,
+  },
+  clientRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#FEF3C7',
-    borderWidth: 1,
-    borderColor: '#FDE68A',
-    paddingHorizontal: 4,
-    paddingVertical: 2,
-    borderRadius: 4,
-    marginLeft: 6,
+    marginBottom: 3,
   },
-  pinnedText: {
-    fontFamily: 'Geist',
-    fontSize: 8,
-    fontWeight: '800',
-    color: '#D97706',
-  },
-  detailsGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    marginBottom: 12,
-  },
-  detailRow: {
-    width: '50%',
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 4,
-  },
-  detailText: {
-    fontFamily: 'Geist',
-    fontSize: 13,
-    fontWeight: '600',
-    color: '#475569',
-    marginLeft: 6,
+  clientText: {
+    fontSize: 10,
+    fontWeight: '500',
+    color: '#64748B',
     flex: 1,
   },
-  cardFooter: {
-    borderTopWidth: 1,
-    borderTopColor: '#F1F5F9',
-    paddingTop: 12,
+  divisionPill: {
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    borderRadius: 4,
+    paddingHorizontal: 5,
+    paddingVertical: 1,
+    marginLeft: 6,
   },
-  footerLabels: {
+  divisionPillText: {
+    fontSize: 8.5,
+    fontWeight: '700',
+    color: '#64748B',
+  },
+  locationRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 8,
+  },
+  locationText: {
+    fontSize: 10,
+    fontWeight: '500',
+    color: '#64748B',
+    flex: 1,
+  },
+  specChipsRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+    marginBottom: 10,
+  },
+  specChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#FFFFFF',
+    borderRadius: 6,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    paddingHorizontal: 7,
+    paddingVertical: 3,
+  },
+  specChipText: {
+    fontSize: 9.5,
+    fontWeight: '600',
+    color: '#475569',
+  },
+  cardFooter: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    borderTopWidth: 1,
+    borderTopColor: '#F1F5F9',
+    paddingTop: 8,
   },
-  footerLabel: {
-    fontFamily: 'Geist',
+  cardFooterText: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#94A3B8',
-    textTransform: 'uppercase',
-  },
-  footerValue: {
-    fontFamily: 'Geist',
-    fontSize: 12,
-    fontWeight: '800',
-    color: '#334155',
-  },
-  remarksBox: {
-    backgroundColor: '#F8FAFC',
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    borderRadius: 8,
-    padding: 8,
-    marginTop: 10,
-  },
-  remarksText: {
-    fontFamily: 'Geist',
-    fontSize: 12,
-    fontWeight: '500',
-    color: '#475569',
-    fontStyle: 'italic',
+    color: '#0284C7',
   },
   emptyContainer: {
     alignItems: 'center',
@@ -1028,275 +993,461 @@ const styles = StyleSheet.create({
     paddingVertical: 80,
     paddingHorizontal: 24,
   },
-  emptyIconWrapper: {
+  emptyIconCircle: {
     width: 64,
     height: 64,
     borderRadius: 32,
-    backgroundColor: '#F8FAFC',
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
+    backgroundColor: '#F1F5F9',
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 16,
   },
   emptyTitle: {
-    fontFamily: 'Geist',
     fontSize: 16,
     fontWeight: '800',
     color: '#0F172A',
     marginBottom: 4,
   },
   emptySubtitle: {
-    fontFamily: 'Geist',
+    fontSize: 13,
+    fontWeight: '500',
+    color: '#64748B',
+    textAlign: 'center',
+    lineHeight: 18,
+  },
+
+  // ═══════════════════════════════════════════════════════════════════════════
+  // FULL SCREEN STYLES (NO POPUP / NATIVE FULL PAGE)
+  // ═══════════════════════════════════════════════════════════════════════════
+  fullScreenRoot: {
+    flex: 1,
+    backgroundColor: '#FFFFFF',
+  },
+  fullScreenHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    paddingBottom: 14,
+    backgroundColor: '#FFFFFF',
+    borderBottomWidth: 1,
+    borderBottomColor: '#E2E8F0',
+  },
+  backIconButton: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    backgroundColor: '#F1F5F9',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 12,
+  },
+  fullScreenHeaderTitleGroup: {
+    flex: 1,
+  },
+  fullScreenHeaderId: {
+    fontSize: 15,
+    fontWeight: '800',
+    color: '#0F172A',
+    letterSpacing: 0.4,
+  },
+  fullScreenHeaderSubtitle: {
+    fontSize: 11,
+    fontWeight: '500',
+    color: '#64748B',
+    marginTop: 1,
+  },
+  fullScreenScroll: {
+    flex: 1,
+  },
+  fullScreenContent: {
+    padding: 16,
+  },
+
+  // ═══════════════════════════════════════════════════════════════════════════
+  // 3 OPERATIONS COMMAND TABS (Overview & Work Order | Corridor | Financials)
+  // ═══════════════════════════════════════════════════════════════════════════
+  detailTabScrollView: {
+    marginBottom: 16,
+  },
+  detailTabTrack: {
+    flexDirection: 'row',
+    backgroundColor: '#F1F5F9',
+    borderRadius: 12,
+    padding: 4,
+    gap: 4,
+  },
+  detailTabItem: {
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  detailTabItemActive: {
+    backgroundColor: '#FFFFFF',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.08,
+    shadowRadius: 2,
+    elevation: 2,
+  },
+  detailTabText: {
     fontSize: 12,
     fontWeight: '600',
     color: '#64748B',
-    textAlign: 'center',
-    maxWidth: 240,
   },
-  filtersContainer: {
+  detailTabTextActive: {
+    color: '#0284C7',
+    fontWeight: '800',
+  },
+
+  // ═══════════════════════════════════════════════════════════════════════════
+  // REDUCED & COMPACT WORK ORDER CONTRACT SPECIFICATIONS
+  // ═══════════════════════════════════════════════════════════════════════════
+  sectionContainer: {
+    marginBottom: 16,
+  },
+  sectionHeader: {
     flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 8,
+    paddingHorizontal: 2,
+  },
+  sectionTitle: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: '#64748B',
+    letterSpacing: 0.6,
+  },
+  compactSpecsCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
     paddingHorizontal: 16,
-    paddingBottom: 12,
-    backgroundColor: '#FFFFFF',
-    justifyContent: 'space-between',
+    paddingVertical: 4,
   },
-  filterButton: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    borderRadius: 12,
-    height: 40,
-    marginRight: 6,
-  },
-  sortButton: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    borderRadius: 12,
-    height: 40,
-    paddingHorizontal: 12,
-    marginLeft: 6,
-  },
-  filterButtonText: {
-    fontFamily: 'Geist',
-    fontSize: 13,
-    fontWeight: '700',
-    color: '#334155',
-  },
-  // Modal styles
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(15, 23, 42, 0.5)',
-    justifyContent: 'flex-end',
-  },
-  modalContent: {
-    backgroundColor: '#FFFFFF',
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    paddingHorizontal: 20,
-    paddingTop: 20,
-    maxHeight: '90%',
-  },
-  modalHeader: {
+  compactSpecRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingBottom: 16,
+    paddingVertical: 12,
     borderBottomWidth: 1,
     borderBottomColor: '#F1F5F9',
   },
-  modalTitle: {
-    fontFamily: 'Geist',
-    fontSize: 18,
+  compactSpecLabelCol: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  compactSpecLabel: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#64748B',
+  },
+  compactSpecValue: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#0F172A',
+    textAlign: 'right',
+  },
+  compactSpecSub: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: '#0284C7',
+    marginTop: 1,
+  },
+
+  // Transit Corridor
+  routeCardContainer: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    padding: 16,
+  },
+  routeNode: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+  },
+  routeNodeIcon: {
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    backgroundColor: '#F1F5F9',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 10,
+    marginTop: 2,
+  },
+  routeNodeContent: {
+    flex: 1,
+  },
+  routeNodeLabel: {
+    fontSize: 9,
+    fontWeight: '800',
+    color: '#94A3B8',
+    letterSpacing: 0.5,
+  },
+  routeNodeValue: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#0F172A',
+    marginTop: 1,
+  },
+  routeConnectorLine: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingLeft: 9,
+    marginVertical: 4,
+  },
+  routeDashedLine: {
+    width: 2,
+    height: 22,
+    backgroundColor: '#E2E8F0',
+  },
+  routeTransitBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    borderRadius: 6,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    marginLeft: 16,
+  },
+  routeTransitText: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: '#64748B',
+  },
+
+  // Directives
+  directivesCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    padding: 14,
+  },
+  directivesText: {
+    fontSize: 13,
+    lineHeight: 20,
+    fontWeight: '500',
+    color: '#334155',
+  },
+
+  // Corridor Detail Tab
+  corridorDetailCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    padding: 16,
+  },
+  corridorHeaderRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingBottom: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: '#F1F5F9',
+  },
+  corridorNameText: {
+    fontSize: 15,
     fontWeight: '800',
     color: '#0F172A',
   },
-  modalSubtitle: {
-    fontFamily: 'Geist',
-    fontSize: 12,
-    fontWeight: '600',
+  corridorSubText: {
+    fontSize: 11,
+    fontWeight: '500',
     color: '#64748B',
     marginTop: 2,
   },
-  closeModalButton: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: '#F1F5F9',
-    alignItems: 'center',
-    justifyContent: 'center',
+  corridorStatusBadge: {
+    backgroundColor: '#ECFDF5',
+    borderWidth: 1,
+    borderColor: '#A7F3D0',
+    borderRadius: 6,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
   },
-  formContainer: {
-    marginTop: 16,
-    flexShrink: 1,
+  corridorStatusText: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: '#059669',
   },
-  formGroup: {
-    marginBottom: 16,
+  corridorPathBox: {
+    marginTop: 14,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    padding: 14,
   },
-  row: {
+  corridorPathStep: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
+    alignItems: 'flex-start',
   },
-  label: {
-    fontFamily: 'Geist',
-    fontSize: 11,
+  pathDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    marginTop: 4,
+    marginRight: 10,
+  },
+  pathLabel: {
+    fontSize: 9,
     fontWeight: '800',
     color: '#94A3B8',
-    textTransform: 'uppercase',
-    marginBottom: 6,
     letterSpacing: 0.5,
   },
-  input: {
-    backgroundColor: '#F8FAFC',
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    borderRadius: 12,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    fontFamily: 'Geist',
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#0F172A',
-  },
-  textArea: {
-    height: 80,
-    textAlignVertical: 'top',
-  },
-  dropdownTrigger: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    backgroundColor: '#F8FAFC',
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    borderRadius: 12,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-  },
-  dropdownTriggerText: {
-    fontFamily: 'Geist',
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#0F172A',
-  },
-  dropdownMenu: {
-    position: 'absolute',
-    top: 65,
-    left: 0,
-    right: 0,
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    borderRadius: 12,
-    padding: 4,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.1,
-    shadowRadius: 8,
-    elevation: 5,
-    zIndex: 1000,
-  },
-  dropdownOption: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingVertical: 10,
-    paddingHorizontal: 12,
-    borderRadius: 8,
-  },
-  dropdownOptionText: {
-    fontFamily: 'Geist',
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#475569',
-  },
-  selectedOptionText: {
-    color: '#1E3A8A',
-    fontWeight: '800',
-  },
-  buttonRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginTop: 12,
-    marginBottom: 20,
-  },
-  cancelButton: {
-    flex: 1,
-    backgroundColor: '#F1F5F9',
-    borderRadius: 12,
-    paddingVertical: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 8,
-  },
-  cancelButtonText: {
-    fontFamily: 'Geist',
-    fontSize: 14,
-    fontWeight: '800',
-    color: '#475569',
-  },
-  saveButton: {
-    flex: 2,
-    backgroundColor: '#1E3A8A',
-    borderRadius: 12,
-    paddingVertical: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginLeft: 8,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 2,
-  },
-  saveButtonText: {
-    fontFamily: 'Geist',
-    fontSize: 14,
-    fontWeight: '800',
-    color: '#FFFFFF',
-  },
-  // Inline Dropdown Menu Box Styles
-  dropdownMenuBox: {
-    position: 'absolute',
-    top: 30,
-    right: 0,
-    width: 140,
-    backgroundColor: '#FFFFFF',
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.1,
-    shadowRadius: 12,
-    elevation: 5,
-    zIndex: 999,
-  },
-  dropdownMenuItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 12,
-    paddingHorizontal: 16,
-  },
-  dropdownMenuItemText: {
-    fontFamily: 'Geist',
+  pathValue: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#334155',
-    marginLeft: 10,
+    color: '#0F172A',
+    marginTop: 2,
   },
-  dropdownMenuDivider: {
-    height: 1,
-    backgroundColor: '#F1F5F9',
-    marginHorizontal: 8,
+  pathDivider: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingLeft: 2,
+    marginVertical: 6,
+    gap: 8,
+  },
+  pathModeText: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: '#64748B',
+  },
+  corridorItemRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    paddingVertical: 8,
+    borderBottomWidth: 1,
+    borderBottomColor: '#F1F5F9',
+  },
+  corridorItemName: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#0F172A',
+  },
+  corridorItemDist: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#0284C7',
+  },
+  corridorEmptyNote: {
+    fontSize: 12,
+    fontWeight: '500',
+    color: '#94A3B8',
+    textAlign: 'center',
+    marginTop: 12,
+  },
+
+  // Financials & Ledger Tab
+  financialSummaryCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    paddingHorizontal: 16,
+    paddingVertical: 4,
+    marginBottom: 16,
+  },
+  finRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: '#F1F5F9',
+  },
+  finLabel: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#64748B',
+  },
+  finValue: {
+    fontSize: 14,
+    fontWeight: '800',
+    color: '#0F172A',
+  },
+  ledgerCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    padding: 16,
+  },
+  ledgerTitle: {
+    fontSize: 14,
+    fontWeight: '800',
+    color: '#0F172A',
+    marginBottom: 12,
+  },
+  txRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: 10,
+    borderBottomWidth: 1,
+    borderBottomColor: '#F1F5F9',
+  },
+  txDesc: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#0F172A',
+  },
+  txDate: {
+    fontSize: 11,
+    fontWeight: '500',
+    color: '#94A3B8',
+    marginTop: 2,
+  },
+  txAmount: {
+    fontSize: 14,
+    fontWeight: '800',
+  },
+  ledgerEmptyBox: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 28,
+  },
+  ledgerEmptyTitle: {
+    fontSize: 14,
+    fontWeight: '800',
+    color: '#475569',
+    marginBottom: 4,
+  },
+  ledgerEmptySub: {
+    fontSize: 12,
+    fontWeight: '500',
+    color: '#94A3B8',
+    textAlign: 'center',
+    maxWidth: 240,
+    lineHeight: 16,
+  },
+
+  // Bottom Back Button
+  fullScreenBackBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#0284C7',
+    borderRadius: 14,
+    paddingVertical: 14,
+    marginTop: 8,
+    shadowColor: '#0284C7',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.15,
+    shadowRadius: 6,
+    elevation: 3,
+  },
+  fullScreenBackBtnText: {
+    fontSize: 15,
+    fontWeight: '800',
+    color: '#FFFFFF',
   },
 });

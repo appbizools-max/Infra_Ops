@@ -264,6 +264,14 @@ router.get(['/api/tenant/project/:id', '/api/tenant/projects/detail/:id'], async
           id,
           corridor_code as "corridorCode",
           name,
+          project_id as "projectId",
+          project_name as "projectName",
+          project_head as "projectHead",
+          site_manager as "siteManager",
+          origin_supervisor as "originSupervisor",
+          origin_supervisor_phone as "originSupervisorPhone",
+          destination_supervisor as "destinationSupervisor",
+          destination_supervisor_phone as "destinationSupervisorPhone",
           topology_type as "topologyType",
           description,
           origin_summary as "originSummary",
@@ -271,11 +279,12 @@ router.get(['/api/tenant/project/:id', '/api/tenant/projects/detail/:id'], async
           transshipment_hub as "transshipmentHub",
           total_distance_km as "totalDistanceKm",
           estimated_cycle_time_hours as "estimatedCycleTimeHours",
-          status
+          status,
+          stops_data as "stopsData"
         FROM tenant_operations_corridors
-        WHERE project_id = $1 OR project_name ILIKE $2
+        WHERE project_id = $1 OR project_id = $2 OR project_name ILIKE $3
         ORDER BY id DESC
-      `, [pId, `%${proj.name}%`]);
+      `, [String(pId || ''), String(proj.id || ''), `%${proj.name}%`]);
 
       for (const c of corrRes.rows) {
         const legsRes = await pool.query(`
@@ -285,7 +294,8 @@ router.get(['/api/tenant/project/:id', '/api/tenant/projects/detail/:id'], async
             destination_name as "destinationName", destination_type as "destinationType",
             transport_mode as "transportMode", distance_km as "distanceKm",
             estimated_tat_hours as "estimatedTatHours", transshipment_required as "transshipmentRequired",
-            lead_transporter as "leadTransporter"
+            lead_transporter as "leadTransporter", is_stockyard as "isStockyard",
+            stockyard_id as "stockyardId", stockyard_code as "stockyardCode"
           FROM tenant_corridor_legs
           WHERE corridor_id = $1
           ORDER BY leg_sequence ASC
@@ -301,8 +311,46 @@ router.get(['/api/tenant/project/:id', '/api/tenant/projects/detail/:id'], async
           WHERE corridor_id = $1
         `, [c.id]);
 
+        let stops = [];
+        try {
+          if (typeof c.stopsData === 'string') stops = JSON.parse(c.stopsData);
+          else if (Array.isArray(c.stopsData)) stops = c.stopsData;
+        } catch (e) { }
+
+        // Fallback: reconstruct stops from legs if stopsData is not set
+        if ((!stops || stops.length === 0) && legsRes.rows.length > 0) {
+          const l0 = legsRes.rows[0];
+          stops.push({
+            id: 'stop-start',
+            sequenceLetter: 'A',
+            name: l0.originName,
+            locationType: l0.originType || 'PROJECT_SITE',
+            activity: 'LOADING',
+            transportModeToNext: l0.transportMode || 'Road',
+            supervisor: c.originSupervisor,
+            supervisorPhone: c.originSupervisorPhone
+          });
+          legsRes.rows.forEach((leg: any, idx: number) => {
+            const letter = String.fromCharCode(66 + idx);
+            const isLast = idx === legsRes.rows.length - 1;
+            stops.push({
+              id: `stop-${idx + 1}`,
+              sequenceLetter: letter,
+              name: leg.destinationName,
+              locationType: isLast ? 'PROJECT_SITE' : (leg.isStockyard ? 'STOCKYARD' : 'PROJECT_SITE'),
+              activity: isLast ? 'UNLOADING' : 'UNLOADING',
+              stockyardId: leg.stockyardId,
+              stockyardCode: leg.stockyardCode,
+              transportModeToNext: isLast ? undefined : (legsRes.rows[idx + 1]?.transportMode || 'Road'),
+              supervisor: isLast ? c.destinationSupervisor : '',
+              supervisorPhone: isLast ? c.destinationSupervisorPhone : ''
+            });
+          });
+        }
+
         corridors.push({
           ...c,
+          stops,
           legs: legsRes.rows,
           assets: assetsRes.rows
         });

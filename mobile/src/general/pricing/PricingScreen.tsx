@@ -53,7 +53,7 @@ const styles = StyleSheet.create({
     marginRight: 12,
     marginLeft: -8,
   },
-  title: { fontFamily: 'Geist', fontSize: 24, fontWeight: '800', color: '#ffffff' },
+  title: { fontSize: 24, fontWeight: '800', color: '#ffffff' },
   content: { flex: 1, padding: 20 },
   planCard: {
     width: '100%', backgroundColor: '#171717', padding: 28, borderRadius: 20,
@@ -65,13 +65,13 @@ const styles = StyleSheet.create({
     alignItems: 'center', justifyContent: 'center', marginBottom: 20,
     borderWidth: 1, borderColor: 'rgba(16, 185, 129, 0.2)'
   },
-  planTitle: { fontFamily: 'Geist', fontSize: 22, fontWeight: '700', color: '#ffffff', marginBottom: 4 },
-  planPrice: { fontFamily: 'Geist', fontSize: 32, fontWeight: '800', color: '#10b981', marginBottom: 16 },
+  planTitle: { fontSize: 22, fontWeight: '700', color: '#ffffff', marginBottom: 4 },
+  planPrice: { fontSize: 32, fontWeight: '800', color: '#10b981', marginBottom: 16 },
   planPriceMonth: { fontSize: 16, color: '#a3a3a3', fontWeight: '500' },
-  planDesc: { fontFamily: 'Geist', fontSize: 15, color: '#a3a3a3', lineHeight: 22, marginBottom: 24 },
+  planDesc: { fontSize: 15, color: '#a3a3a3', lineHeight: 22, marginBottom: 24 },
   subscribeButton: {
     width: '100%', backgroundColor: '#10b981', paddingVertical: 14, borderRadius: 12,
     alignItems: 'center', justifyContent: 'center',
   },
-  subscribeText: { fontFamily: 'Geist', fontSize: 16, fontWeight: '700', color: '#ffffff' }
+  subscribeText: { fontSize: 16, fontWeight: '700', color: '#ffffff' }
 });

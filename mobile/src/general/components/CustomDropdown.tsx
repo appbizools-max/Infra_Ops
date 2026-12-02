@@ -125,7 +125,6 @@ const styles = StyleSheet.create({
     width: '100%',
   },
   label: {
-    fontFamily: 'Geist',
     fontSize: 11,
     fontWeight: '800',
     color: '#475569',
@@ -145,7 +144,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
   },
   disabledContainer: {
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#FFFFFF',
     borderColor: '#E2E8F0',
   },
   leftContent: {
@@ -157,7 +156,6 @@ const styles = StyleSheet.create({
     marginRight: 10,
   },
   selectedText: {
-    fontFamily: 'Geist',
     fontSize: 14,
     color: '#0F172A',
     fontWeight: '600',
@@ -197,7 +195,6 @@ const styles = StyleSheet.create({
     borderBottomColor: '#F1F5F9',
   },
   modalTitle: {
-    fontFamily: 'Geist',
     fontSize: 16,
     fontWeight: '800',
     color: '#0F172A',
@@ -219,7 +216,6 @@ const styles = StyleSheet.create({
     backgroundColor: '#EFF6FF',
   },
   optionText: {
-    fontFamily: 'Geist',
     fontSize: 14,
     color: '#334155',
     fontWeight: '600',

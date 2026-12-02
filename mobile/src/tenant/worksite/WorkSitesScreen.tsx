@@ -371,8 +371,18 @@ export default function WorkSitesScreen() {
     <View style={[styles.container, { paddingTop: Platform.OS === 'ios' ? insets.top : 0 }]}>
       <View style={[styles.header, { paddingTop: Platform.OS === 'android' ? insets.top + 10 : 16 }]}>
         <View style={styles.headerLeft}>
-          <TouchableOpacity onPress={() => navigation.toggleDrawer()} style={styles.menuButton}>
-            <Feather name="menu" size={24} color="#0F172A" />
+          <TouchableOpacity
+            onPress={() => {
+              if (navigation?.canGoBack && navigation.canGoBack()) {
+                navigation.goBack();
+              } else {
+                navigation.navigate('Dashboard');
+              }
+            }}
+            style={styles.menuButton}
+            activeOpacity={0.7}
+          >
+            <Feather name="chevron-left" size={24} color="#0F172A" />
           </TouchableOpacity>
           <Text style={styles.title}>Work Sites</Text>
         </View>
@@ -658,21 +668,21 @@ const styles = StyleSheet.create({
     marginRight: 16,
   },
   title: {
-    fontFamily: 'Geist',
-    fontSize: 20,
+    fontSize: 24,
     fontWeight: '800',
     color: '#0F172A',
+    letterSpacing: -0.5,
   },
   addButton: {
-    backgroundColor: '#1E3A8A',
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    backgroundColor: '#46B351',
+    width: 36,
+    height: 36,
+    borderRadius: 18,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#000',
+    shadowColor: '#46B351',
     shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
+    shadowOpacity: 0.15,
     shadowRadius: 4,
     elevation: 3,
   },
@@ -694,7 +704,6 @@ const styles = StyleSheet.create({
   },
   searchInput: {
     flex: 1,
-    fontFamily: 'Geist',
     fontSize: 14,
     fontWeight: '600',
     color: '#0F172A',
@@ -729,7 +738,6 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   siteCode: {
-    fontFamily: 'Geist',
     fontSize: 10,
     fontWeight: '800',
     color: '#64748B',
@@ -746,27 +754,24 @@ const styles = StyleSheet.create({
     marginLeft: 6,
   },
   typeBadgeText: {
-    fontFamily: 'Geist',
     fontSize: 10,
     fontWeight: '800',
     color: '#1E3A8A',
   },
   siteName: {
-    fontFamily: 'Geist',
-    fontSize: 16,
-    fontWeight: '800',
+    fontSize: 12,
+    fontWeight: '700',
     color: '#0F172A',
-    marginTop: 6,
+    marginTop: 4,
   },
   locationContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginTop: 4,
+    marginTop: 3,
   },
   locationText: {
-    fontFamily: 'Geist',
-    fontSize: 12,
-    fontWeight: '600',
+    fontSize: 10,
+    fontWeight: '500',
     color: '#64748B',
     marginLeft: 4,
     maxWidth: 240,
@@ -779,7 +784,6 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
   },
   statusText: {
-    fontFamily: 'Geist',
     fontSize: 10,
     fontWeight: '700',
   },
@@ -795,7 +799,6 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
   },
   detailText: {
-    fontFamily: 'Geist',
     fontSize: 13,
     fontWeight: '600',
     color: '#475569',
@@ -813,14 +816,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   footerLabel: {
-    fontFamily: 'Geist',
     fontSize: 11,
     fontWeight: '700',
     color: '#94A3B8',
     textTransform: 'uppercase',
   },
   footerValue: {
-    fontFamily: 'Geist',
     fontSize: 12,
     fontWeight: '800',
     color: '#334155',
@@ -830,7 +831,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   footerButtonText: {
-    fontFamily: 'Geist',
     fontSize: 13,
     fontWeight: '700',
     color: '#1E3A8A',
@@ -853,13 +853,11 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   emptyTitle: {
-    fontFamily: 'Geist',
     fontSize: 16,
     fontWeight: '800',
     color: '#0F172A',
   },
   emptySubtitle: {
-    fontFamily: 'Geist',
     fontSize: 12,
     fontWeight: '600',
     color: '#64748B',
@@ -901,7 +899,6 @@ const styles = StyleSheet.create({
     marginLeft: 6,
   },
   filterButtonText: {
-    fontFamily: 'Geist',
     fontSize: 13,
     fontWeight: '700',
     color: '#334155',
@@ -929,13 +926,11 @@ const styles = StyleSheet.create({
     paddingBottom: 16,
   },
   modalTitle: {
-    fontFamily: 'Geist',
     fontSize: 18,
     fontWeight: '800',
     color: '#0F172A',
   },
   modalSubtitle: {
-    fontFamily: 'Geist',
     fontSize: 12,
     fontWeight: '600',
     color: '#64748B',
@@ -957,7 +952,6 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   label: {
-    fontFamily: 'Geist',
     fontSize: 11,
     fontWeight: '800',
     color: '#94A3B8',
@@ -966,13 +960,12 @@ const styles = StyleSheet.create({
     letterSpacing: 0.5,
   },
   input: {
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#FFFFFF',
     borderWidth: 1,
     borderColor: '#E2E8F0',
     borderRadius: 12,
     paddingHorizontal: 12,
     paddingVertical: 10,
-    fontFamily: 'Geist',
     fontSize: 14,
     fontWeight: '600',
     color: '#0F172A',
@@ -981,7 +974,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#FFFFFF',
     borderWidth: 1,
     borderColor: '#E2E8F0',
     borderRadius: 12,
@@ -989,7 +982,6 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
   },
   dropdownTriggerText: {
-    fontFamily: 'Geist',
     fontSize: 14,
     fontWeight: '600',
     color: '#0F172A',
@@ -1020,7 +1012,6 @@ const styles = StyleSheet.create({
     borderRadius: 8,
   },
   dropdownOptionText: {
-    fontFamily: 'Geist',
     fontSize: 14,
     fontWeight: '600',
     color: '#475569',
@@ -1045,7 +1036,6 @@ const styles = StyleSheet.create({
     marginRight: 8,
   },
   cancelButtonText: {
-    fontFamily: 'Geist',
     fontSize: 14,
     fontWeight: '800',
     color: '#475569',
@@ -1065,7 +1055,6 @@ const styles = StyleSheet.create({
     elevation: 2,
   },
   saveButtonText: {
-    fontFamily: 'Geist',
     fontSize: 14,
     fontWeight: '800',
     color: '#FFFFFF',
@@ -1096,7 +1085,6 @@ const styles = StyleSheet.create({
     borderRadius: 8,
   },
   dropdownMenuItemText: {
-    fontFamily: 'Geist',
     fontSize: 13,
     fontWeight: '700',
     color: '#334155',
